@@ -1,0 +1,27 @@
+{
+  "name": "involvexs-buddy-agent",
+  "version": "0.0.1",
+  "author": {
+    "name": "involvex"
+  },
+  "type": "module",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "format": "prettier . --write"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@involvex/prettier-config": "latest",
+    "prettier": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^6.0.2"
+  },
+  "prettier": "@involvex/prettier-config",
+  "dependencies": {
+    "@tsconfig/bun": "^1.0.10"
+  }
+}

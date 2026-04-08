@@ -1,0 +1,17 @@
+.git
+node_modules
+dist
+.agent
+.agents
+.claude
+.gemini
+.kilo
+.kilocode
+*/*/node_modules
+*/*/dist
+*/*/.agent
+*/*/.agents
+*/*/.claude
+*/*/.gemini
+*/*/.kilo
+*/*/.kilocode

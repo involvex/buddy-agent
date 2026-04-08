@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "skills": {
+    "Cli-Expert": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "1abf98cb1db8a782b23c71da81b1a5df894fac997e41638e09bdf900be77c729"
+    },
+    "agents-sdk": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "d78ce40950715633f6882f259cd5fa6037f2fd31ede4c7f326065696a8e0fdcc"
+    },
+    "brainstorming": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "97b189c7f9f8f8259b064f5c2d47a2245a68daf677b84596af488c20f311b867"
+    },
+    "building-ai-agent-on-cloudflare": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "d04904a87147c417fc3a09d581b540e638c4d29fa3e64a0a6875727662adde30"
+    },
+    "building-mcp-server-on-cloudflare": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "eb658eefdaf3eb677ca0e9969ea8d904e7c044675de49aa99b2110f172a0aae1"
+    },
+    "bun-development": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "a1b524e584602d68a3c91eb0ff781217a8ba0a2235726a64696cae46bbe0c2d5"
+    },
+    "cli-mastery": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "b5fae2a096d0305fffaa75a3b8950e8f3f3ef8f67159547ecee52dc4e11899d6"
+    },
+    "cloudflare": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "cf685a20f4849ed9429609789b77ff0f2f5bafe9bab39b2985fa3b1595dba2bb"
+    },
+    "cloudflare-workers-expert": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "66c6392601c8e34cfc17b786bc155ea3e073e4888ea83d885be85ae788ab4c6b"
+    },
+    "copilot-sdk": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "ba0461b3e28c3dd97aed35ab21d133c1743f8bed58e0a34eb8c9d789f3a11e9f"
+    },
+    "create-agentsmd": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "4dad7713f9b1877fdae9b44275fd8b2ba3909cd64e1be075766d1bd3ec2dbb1c"
+    },
+    "create-implementation-plan": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "90600bd6b844f71d57acf4d72c9361803e1e6b479306cda44062d9204477197a"
+    },
+    "durable-objects": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "1e701e744e84fd6f892cb4fb03ee0b0e21fc3b91551a4a1c8ff62126aaa6cd40"
+    },
+    "mcp-cli": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "2bdaed209d96fe1886c26275df2e72a911a6c70d300040221bf5bdb31e827f5f"
+    },
+    "mcp-configure": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "181d9db0c541b177a5f45d83d13be1f7fbcb4dc7721bdaf2cfb4f15417854ceb"
+    },
+    "planning-with-files": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "24d7d22a2aa93689bc0b4903aa2a3a916759ec9e367a5b50d7e457b27fedd6e3"
+    },
+    "powershell-windows": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "51d420421a50017b23a09dc4c46e54871d93f205aa095ff553b2963f2e388548"
+    },
+    "shadcn-ui": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "119a14a004bd30fa99d386df599bd0db8d057cca146f7ee08349daed48b2ea55"
+    },
+    "skill-creator": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "6652f5fc988b7314e18eafd5a0ad197f52f3ecb711426364c52b0efdbec116be"
+    },
+    "typescript-mcp-server-generator": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "fe9be62b397adee6b6d8fb30941850827ef2f8271bc5195c71267d97a7b2ef5c"
+    },
+    "using-superpowers": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "57f099e71d17871171c7e6ea9a727d081cddd5dce920104d1ce9c8d3ff510da7"
+    },
+    "workers-best-practices": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "c919a93c9db826a0ee2818f6f7977c40c1a43bb87abc848b22181fdbabe2ef80"
+    },
+    "wrangler": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "be23bb546012cb8206378b990e5b920503c9d368eeb8949c8a3522c35bafb8bb"
+    },
+    "writing-plans": {
+      "source": "involvex/skills",
+      "sourceType": "github",
+      "computedHash": "e39091cde79ede1a85e2b825d31a4d307a2313ea19993c8792872d2239d5a533"
+    }
+  }
+}
