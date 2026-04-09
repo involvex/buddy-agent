@@ -11,6 +11,7 @@
     "@buddy/shared": "*"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "4.20260408.1",
     "@types/bun": "latest"
   }
 }

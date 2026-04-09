@@ -63,7 +63,7 @@ async function verifyDiscordRequest(
 
     const key = await crypto.subtle.importKey(
       "raw", keyBytes,
-      { name: "Ed25519" } as EcKeyImportParams,
+      { name: "Ed25519" },
       false, ["verify"],
     );
     return crypto.subtle.verify({ name: "Ed25519" }, key, sigBytes, msgBytes);
