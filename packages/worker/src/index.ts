@@ -107,7 +107,7 @@ function dispatchToAgent(incoming: IncomingMessage, env: Env, ctx: ExecutionCont
 
   const doReq = new Request("https://buddy-internal/message", {
     method:  "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-partykit-room": instanceName },
     body:    JSON.stringify(incoming),
   });
 
@@ -342,7 +342,7 @@ async function handleCron(cron: string, env: Env): Promise<void> {
 
   const cronReq = new Request("https://buddy-internal/cron", {
     method:  "POST",
-    headers: { "Content-Type": "application/json", "X-Buddy-Cron": method },
+    headers: { "Content-Type": "application/json", "X-Buddy-Cron": method, "x-partykit-room": instanceName },
     body:    JSON.stringify({ chatId: adminChatId }),
   });
 
