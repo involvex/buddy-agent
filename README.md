@@ -33,14 +33,14 @@ bun run format
 
 ## Commands
 
-| Command | Description |
-|---------|-------------|
-| `bun run typecheck` | Run type checking on all packages |
-| `bun run format` | Format code with Prettier |
-| `bun run --filter @buddy/worker dev` | Start development server |
-| `bun run deploy:worker` | Deploy to Cloudflare |
-| `bun run start:notify` | Start Telegram notifier |
-| `bun run --filter @buddy/worker migrate:local` | Run database migrations locally |
+| Command                                         | Description                       |
+| ----------------------------------------------- | --------------------------------- |
+| `bun run typecheck`                             | Run type checking on all packages |
+| `bun run format`                                | Format code with Prettier         |
+| `bun run --filter @buddy/worker dev`            | Start development server          |
+| `bun run deploy:worker`                         | Deploy to Cloudflare              |
+| `bun run start:notify`                          | Start Telegram notifier           |
+| `bun run --filter @buddy/worker migrate:local`  | Run database migrations locally   |
 | `bun run --filter @buddy/worker migrate:remote` | Run database migrations on remote |
 
 ## Package Structure

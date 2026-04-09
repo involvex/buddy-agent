@@ -2,9 +2,7 @@
 	"name": "buddy-agent",
 	"main": "src/index.ts",
 	"compatibility_date": "2025-01-01",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
+	"compatibility_flags": ["nodejs_compat"],
 	"account_id": "d4e0f1c1c830642168db2f4ea3aece58",
 	// ── Durable Objects ─────────────────────────────────────────────────────────
 	"durable_objects": {
@@ -12,16 +10,14 @@
 			{
 				"name": "BUDDY_AGENT",
 				"class_name": "BuddyAgent",
-			}
-		]
+			},
+		],
 	},
 	"migrations": [
 		{
 			"tag": "v1",
-			"new_sqlite_classes": [
-				"BuddyAgent"
-			]
-		}
+			"new_sqlite_classes": ["BuddyAgent"],
+		},
 	],
 	// ── D1 database ──────────────────────────────────────────────────────────────
 	"d1_databases": [
@@ -29,43 +25,39 @@
 			"binding": "BUDDY_DB",
 			"database_name": "BUDDY_DB",
 			"database_id": "b77c953c-298b-479c-b177-2d05f65420f3",
-      "migrations_dir": "../memory/migrations"
-		}
+			"migrations_dir": "../memory/migrations",
+		},
 	],
 	// ── KV namespaces ───────────────────────────────────────────────────────────
 	"kv_namespaces": [
 		{
 			"binding": "BUDDY_SESSIONS",
-			"id": "b6cb1a3408114379a059fa90b5cfd219"
+			"id": "b6cb1a3408114379a059fa90b5cfd219",
 		},
 		{
 			"binding": "BUDDY_RATE_LIMITS",
-			"id": "672873171abe40b0ad2f34395b8504c9"
+			"id": "672873171abe40b0ad2f34395b8504c9",
 		},
 		{
 			"binding": "BUDDY_USER_CACHE",
-			"id": "7a2f341d32594ed09efbad113aa27a18"
+			"id": "7a2f341d32594ed09efbad113aa27a18",
 		},
 		{
 			"binding": "BUDDY_PROVIDER_STATUS",
-			"id": "404069c763e64cdbbfbd03a42463d727"
+			"id": "404069c763e64cdbbfbd03a42463d727",
 		},
 		{
 			"binding": "BUDDY_PENDING",
-			"id": "cccc502dfc184903b6a3e65e334bfb54"
-		}
+			"id": "cccc502dfc184903b6a3e65e334bfb54",
+		},
 	],
 	// ── Cron triggers ────────────────────────────────────────────────────────────
 	"triggers": {
-		"crons": [
-			"0 7 * * *",
-			"0 18 * * *",
-			"*/15 * * * *"
-		]
+		"crons": ["0 7 * * *", "0 18 * * *", "*/15 * * * *"],
 	},
 	// ── Observability ────────────────────────────────────────────────────────────
 	"observability": {
-		"enabled": true
+		"enabled": true,
 	},
 	// ── Secrets (set via: wrangler secret put <NAME>) ────────────────────────────
 	// Required secrets:
@@ -91,5 +83,5 @@
 	//   wrangler secret put WHATSAPP_VERIFY_TOKEN
 	//   wrangler secret put WHATSAPP_PHONE_NUMBER_ID
 	// ── Local dev vars (override with .dev.vars — never committed) ───────────────
-	"vars": {}
+	"vars": {},
 }

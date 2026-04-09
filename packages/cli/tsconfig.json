@@ -1,10 +1,10 @@
 {
-  "extends": "@tsconfig/bun/tsconfig.json",
-  "compilerOptions": {
-    "jsx": "react-jsx",
-    "strict": true,
-    "noEmit": true,
-    "types": ["node"]
-  },
-  "include": ["src/**/*"]
+	"extends": "@tsconfig/bun/tsconfig.json",
+	"compilerOptions": {
+		"jsx": "react-jsx",
+		"strict": true,
+		"noEmit": true,
+		"types": ["node"]
+	},
+	"include": ["src/**/*"]
 }

@@ -8,14 +8,14 @@
 
 ## Workspace Layout
 
-| Package | Name | Purpose |
-|---|---|---|
-| `packages/agent` | `@buddy/agent` | `BuddyAgent` Durable Object — core per-user logic |
-| `packages/worker` | `@buddy/worker` | CF Worker entry point — webhook routing, cron dispatch |
-| `packages/memory` | `@buddy/memory` | KV + D1 + Supermemory storage layer |
+| Package              | Name               | Purpose                                                |
+| -------------------- | ------------------ | ------------------------------------------------------ |
+| `packages/agent`     | `@buddy/agent`     | `BuddyAgent` Durable Object — core per-user logic      |
+| `packages/worker`    | `@buddy/worker`    | CF Worker entry point — webhook routing, cron dispatch |
+| `packages/memory`    | `@buddy/memory`    | KV + D1 + Supermemory storage layer                    |
 | `packages/providers` | `@buddy/providers` | AI provider adapters (Kilo, Gemini, Copilot, OpenCode) |
-| `packages/platforms` | `@buddy/platforms` | Platform-specific send/parse helpers |
-| `packages/shared` | `@buddy/shared` | Shared types, errors, logger, utils |
+| `packages/platforms` | `@buddy/platforms` | Platform-specific send/parse helpers                   |
+| `packages/shared`    | `@buddy/shared`    | Shared types, errors, logger, utils                    |
 
 ## Commands
 
@@ -41,6 +41,7 @@ bun run --filter @buddy/worker migrate:remote  # apply migrations to production 
 ## Architecture Patterns
 
 ### Request flow
+
 ```
 Platform webhook → Worker (packages/worker/src/index.ts)
   → verifySignature()
@@ -54,34 +55,42 @@ Platform webhook → Worker (packages/worker/src/index.ts)
 ```
 
 ### Cron triggers (defined in wrangler.jsonc)
-| Cron | Handler | DO method |
-|---|---|---|
-| `0 7 * * *` | `morningBriefing` | `X-Buddy-Cron: morningBriefing` |
-| `0 18 * * *` | `eveningWrapUp` | `X-Buddy-Cron: eveningWrapUp` |
-| `*/15 * * * *` | `reminderCheck` | `X-Buddy-Cron: reminderCheck` |
+
+| Cron           | Handler           | DO method                       |
+| -------------- | ----------------- | ------------------------------- |
+| `0 7 * * *`    | `morningBriefing` | `X-Buddy-Cron: morningBriefing` |
+| `0 18 * * *`   | `eveningWrapUp`   | `X-Buddy-Cron: eveningWrapUp`   |
+| `*/15 * * * *` | `reminderCheck`   | `X-Buddy-Cron: reminderCheck`   |
 
 Worker forwards cron to every active DO via `X-Buddy-Cron` header + JSON body.
 
 ### Durable Object SQLite (per-user, in DO)
+
 Tables created in `onStart()`:
+
 - `messages` — conversation history
 - `user_facts` — per-user remembered facts
 - `reminders` — scheduled reminder rows (`trigger_at`, `chat_id`, `delivered`)
 - `usage_stats` — token usage bucketed by date
 
 Always use tagged template syntax — **never** string interpolation:
+
 ```typescript
-this.sql`SELECT * FROM messages WHERE role = ${'user'}`;
+this.sql`SELECT * FROM messages WHERE role = ${'user'}`
 ```
 
 ### Task Classification (`classifier.ts`)
+
 `classifyTask(text)` returns a `TaskType` used to select the right provider:
+
 - `/use <provider>` command overrides classification
 - `< 80 chars` and no code → `"quick"`
 - Otherwise: keyword scoring across `code`, `dev-complex`, `analysis`, `writing`, `creative`, `factual`
 
 ### Context Building (`context.ts`)
+
 `buildContext(incoming, history, facts, displayName?)` assembles:
+
 - Base system prompt (Buddy persona)
 - Injected memory facts from Supermemory (`[Memory — relevant facts]`)
 - Last 20 messages from session history
@@ -89,15 +98,15 @@ this.sql`SELECT * FROM messages WHERE role = ${'user'}`;
 
 ## Cloudflare Bindings
 
-| Binding | Type | Purpose |
-|---|---|---|
-| `BUDDY_AGENT` | DO namespace | Per-user Durable Object |
-| `BUDDY_DB` | D1 | Global relational storage |
-| `BUDDY_SESSIONS` | KV | Session message history |
-| `BUDDY_RATE_LIMITS` | KV | Per-user rate counters |
-| `BUDDY_USER_CACHE` | KV | Cached user preferences |
-| `BUDDY_PROVIDER_STATUS` | KV | Provider health flags |
-| `BUDDY_PENDING` | KV | Pending deferred responses |
+| Binding                 | Type         | Purpose                    |
+| ----------------------- | ------------ | -------------------------- |
+| `BUDDY_AGENT`           | DO namespace | Per-user Durable Object    |
+| `BUDDY_DB`              | D1           | Global relational storage  |
+| `BUDDY_SESSIONS`        | KV           | Session message history    |
+| `BUDDY_RATE_LIMITS`     | KV           | Per-user rate counters     |
+| `BUDDY_USER_CACHE`      | KV           | Cached user preferences    |
+| `BUDDY_PROVIDER_STATUS` | KV           | Provider health flags      |
+| `BUDDY_PENDING`         | KV           | Pending deferred responses |
 
 All bindings are declared on the `Env` interface in `packages/agent/src/BuddyAgent.ts`.
 
@@ -121,6 +130,7 @@ Optional platform secrets: `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_
 ## Code Conventions
 
 ### TypeScript
+
 - Strict mode (`tsconfig.json` extends `@tsconfig/bun`)
 - Use `type` for unions/primitives, `interface` for object shapes
 - **Never** use `any`
@@ -129,68 +139,89 @@ Optional platform secrets: `DISCORD_APP_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_BOT_
 - Workspace packages: `import { ... } from '@buddy/shared'`
 
 ### Naming
-| Category | Style | Example |
-|---|---|---|
-| Variables & functions | camelCase | `chatId`, `sendReply` |
-| Classes & types | PascalCase | `BuddyAgent`, `IncomingMessage` |
-| Constants | UPPER_SNAKE_CASE | `MAX_MESSAGE_LENGTH` |
-| Files | kebab-case | `buddy-agent.ts` |
-| DO instance keys | `<platform>:<userId>` | `telegram:12345` |
+
+| Category              | Style                 | Example                         |
+| --------------------- | --------------------- | ------------------------------- |
+| Variables & functions | camelCase             | `chatId`, `sendReply`           |
+| Classes & types       | PascalCase            | `BuddyAgent`, `IncomingMessage` |
+| Constants             | UPPER_SNAKE_CASE      | `MAX_MESSAGE_LENGTH`            |
+| Files                 | kebab-case            | `buddy-agent.ts`                |
+| DO instance keys      | `<platform>:<userId>` | `telegram:12345`                |
 
 ### Error handling
+
 Always use custom errors from `@buddy/shared`:
+
 ```typescript
-import { BuddyError, ProviderError, RateLimitError, ValidationError, MemoryError } from '@buddy/shared';
-throw new ProviderError('kilo', 'timeout', cause);
+import {
+	BuddyError,
+	ProviderError,
+	RateLimitError,
+	ValidationError,
+	MemoryError,
+} from '@buddy/shared'
+throw new ProviderError('kilo', 'timeout', cause)
 ```
 
 ### Logging
+
 ```typescript
-import { logger } from '@buddy/shared';
-logger.info('message', { userId, platform });
-logger.error('message', { error: String(err), userId });
+import {logger} from '@buddy/shared'
+logger.info('message', {userId, platform})
+logger.error('message', {error: String(err), userId})
 ```
 
 ### KV Storage
+
 Use `expirationTtl` (seconds), **not** `expiration` (timestamp):
+
 ```typescript
-await env.BUDDY_SESSIONS.put(key, value, { expirationTtl: 86400 });
+await env.BUDDY_SESSIONS.put(key, value, {expirationTtl: 86400})
 ```
 
 ### Background tasks (DO)
+
 ```typescript
-this.ctx.waitUntil(someAsyncFn());  // fire-and-forget inside DO
+this.ctx.waitUntil(someAsyncFn()) // fire-and-forget inside DO
 ```
 
 ### Telegram messages
+
 Chunk at **4096 characters** — the platform limit. Always split before sending.
 
 ## Key Types (`@buddy/shared`)
 
 ```typescript
-type TaskType = 'quick' | 'code' | 'dev-complex' | 'analysis' | 'writing' | 'creative' | 'factual';
-type ProviderId = 'kilo' | 'gemini' | 'copilot' | 'opencode';
-type Platform = 'telegram' | 'discord' | 'slack' | 'whatsapp';
+type TaskType =
+	| 'quick'
+	| 'code'
+	| 'dev-complex'
+	| 'analysis'
+	| 'writing'
+	| 'creative'
+	| 'factual'
+type ProviderId = 'kilo' | 'gemini' | 'copilot' | 'opencode'
+type Platform = 'telegram' | 'discord' | 'slack' | 'whatsapp'
 
 interface IncomingMessage {
-  platform: Platform;
-  userId: string;
-  chatId: string;
-  text: string;
-  messageId?: string;
-  threadId?: string;
-  timestamp: number;
-  displayName?: string;
-  meta?: Record<string, unknown>;
-  raw?: unknown;
+	platform: Platform
+	userId: string
+	chatId: string
+	text: string
+	messageId?: string
+	threadId?: string
+	timestamp: number
+	displayName?: string
+	meta?: Record<string, unknown>
+	raw?: unknown
 }
 
 interface BuddyState {
-  userId: string;
-  displayName?: string;
-  preferences: UserPreferences;
-  activeConvId?: string;
-  lastActive?: number;
+	userId: string
+	displayName?: string
+	preferences: UserPreferences
+	activeConvId?: string
+	lastActive?: number
 }
 ```
 
@@ -208,9 +239,9 @@ interface BuddyState {
 
 ## Webhook Verification Patterns
 
-| Platform | Verification |
-|---|---|
-| Telegram | `X-Telegram-Bot-Api-Secret-Token` header |
-| Discord | Ed25519 signature on body |
-| Slack | HMAC-SHA256 (`v0=...`) + timestamp < 5min |
+| Platform | Verification                              |
+| -------- | ----------------------------------------- |
+| Telegram | `X-Telegram-Bot-Api-Secret-Token` header  |
+| Discord  | Ed25519 signature on body                 |
+| Slack    | HMAC-SHA256 (`v0=...`) + timestamp < 5min |
 | WhatsApp | GET `hub.verify_token` challenge on setup |

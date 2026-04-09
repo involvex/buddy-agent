@@ -28,16 +28,16 @@ The project is structured as a Bun-powered monorepo with the following packages:
 
 ### Key Commands
 
-| Command | Description |
-| :--- | :--- |
-| `bun install` | Install all dependencies |
-| `bun run typecheck` | Run type checking across all packages |
-| `bun run format` | Format code with Prettier |
-| `bun run --filter @buddy/worker dev` | Start local development server (Wrangler) |
-| `bun run deploy:worker` | Deploy the worker and agents to Cloudflare |
-| `bun run --filter @buddy/worker migrate:local` | Run D1 migrations locally |
-| `bun run --filter @buddy/worker migrate:remote` | Run D1 migrations on remote |
-| `bun run start:notify` | Start the Telegram notification service |
+| Command                                         | Description                                |
+| :---------------------------------------------- | :----------------------------------------- |
+| `bun install`                                   | Install all dependencies                   |
+| `bun run typecheck`                             | Run type checking across all packages      |
+| `bun run format`                                | Format code with Prettier                  |
+| `bun run --filter @buddy/worker dev`            | Start local development server (Wrangler)  |
+| `bun run deploy:worker`                         | Deploy the worker and agents to Cloudflare |
+| `bun run --filter @buddy/worker migrate:local`  | Run D1 migrations locally                  |
+| `bun run --filter @buddy/worker migrate:remote` | Run D1 migrations on remote                |
+| `bun run start:notify`                          | Start the Telegram notification service    |
 
 ## Development Conventions
 

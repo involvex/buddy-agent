@@ -1,46 +1,49 @@
 {
-  "name": "involvexs-buddy-agent",
-  "version": "0.0.1",
-  "author": {
-    "name": "involvex"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/involvex/buddy-agent.git"
-  },
-  "type": "module",
-  "private": true,
-  "workspaces": [
-    "packages/*"
-  ],
-  "scripts": {
-    "format": "prettier . --write",
-    "typecheck": "bun run typecheck:agent && bun run typecheck:cli && bun run typecheck:memory && bun run typecheck:platforms && bun run typecheck:providers && bun run typecheck:shared && bun run typecheck:worker",
-    "typecheck:agent": "bun run --filter @buddy/agent typecheck",
-    "typecheck:cli": "bun run --filter @buddy/cli typecheck",
-    "typecheck:memory": "bun run --filter @buddy/memory typecheck",
-    "typecheck:platforms": "bun run --filter @buddy/platforms typecheck",
-    "typecheck:providers": "bun run --filter @buddy/providers typecheck",
-    "typecheck:shared": "bun run --filter @buddy/shared typecheck",
-    "typecheck:worker": "bun run --filter @buddy/worker typecheck",
-    "deploy:worker": "bun run --filter @buddy/worker deploy",
-    "start:cli": "bun run --filter @buddy/cli start",
-    "start:notify": "bun run --filter @buddy/telegram-notify start",
-    "lint": "eslint packages/*/src",
-    "lint:fix": "eslint packages/*/src --fix"
-  },
-  "devDependencies": {
-    "@involvex/prettier-config": "latest",
-    "@types/bun": "latest",
-    "eslint": "10.2.0",
-    "prettier": "latest",
-    "typescript-eslint": "8.58.1"
-  },
-  "peerDependencies": {
-    "typescript": "^6.0.2"
-  },
-  "prettier": "@involvex/prettier-config",
-  "dependencies": {
-    "@tsconfig/bun": "^1.0.10"
-  }
+	"name": "involvexs-buddy-agent",
+	"version": "0.0.1",
+	"private": true,
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/involvex/buddy-agent.git"
+	},
+	"author": {
+		"name": "involvex"
+	},
+	"type": "module",
+	"workspaces": [
+		"packages/*"
+	],
+	"scripts": {
+		"deploy:worker": "bun run --filter @buddy/worker deploy",
+		"format": "prettier . --write",
+		"lint": "eslint packages/*/src",
+		"lint:fix": "eslint packages/*/src --fix",
+		"start:cli": "bun run --cwd packages/cli start",
+		"start:notify": "bun run --filter @buddy/telegram-notify start",
+		"typecheck": "bun run typecheck:agent && bun run typecheck:cli && bun run typecheck:memory && bun run typecheck:platforms && bun run typecheck:providers && bun run typecheck:shared && bun run typecheck:worker",
+		"typecheck:agent": "bun run --filter @buddy/agent typecheck",
+		"typecheck:cli": "bun run --filter @buddy/cli typecheck",
+		"typecheck:memory": "bun run --filter @buddy/memory typecheck",
+		"typecheck:platforms": "bun run --filter @buddy/platforms typecheck",
+		"typecheck:providers": "bun run --filter @buddy/providers typecheck",
+		"typecheck:shared": "bun run --filter @buddy/shared typecheck",
+		"typecheck:worker": "bun run --filter @buddy/worker typecheck"
+	},
+	"prettier": "@involvex/prettier-config",
+	"dependencies": {
+		"@tsconfig/bun": "^1.0.10"
+	},
+	"devDependencies": {
+		"@involvex/prettier-config": "latest",
+		"@types/bun": "latest",
+		"eslint": "10.2.0",
+		"prettier": "latest",
+		"prettier-plugin-organize-imports": "4.3.0",
+		"prettier-plugin-packagejson": "3.0.2",
+		"prettier-plugin-sort-imports": "1.8.11",
+		"typescript-eslint": "8.58.1"
+	},
+	"peerDependencies": {
+		"typescript": "^6.0.2"
+	}
 }

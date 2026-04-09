@@ -1,17 +1,17 @@
 {
-  "name": "@buddy/memory",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "main": "src/index.ts",
-  "scripts": {
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "@buddy/shared": "*"
-  },
-  "devDependencies": {
-    "@cloudflare/workers-types": "4.20260409.1",
-    "@types/bun": "latest"
-  }
+	"name": "@buddy/memory",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"main": "src/index.ts",
+	"scripts": {
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@buddy/shared": "*"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "4.20260409.1",
+		"@types/bun": "latest"
+	}
 }

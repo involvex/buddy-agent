@@ -1,25 +1,25 @@
 {
-  "name": "@buddy/cli",
-  "version": "0.1.0",
-  "description": "Terminal UI client for BuddyAgent",
-  "private": true,
-  "type": "module",
-  "bin": {
-    "buddy-agent": "./src/index.ts"
-  },
-  "scripts": {
-    "start": "bun run src/index.ts",
-    "typecheck": "tsc --noEmit"
-  },
-  "dependencies": {
-    "ink": "^7.0.0",
-    "ink-text-input": "^6.0.0",
-    "react": "^19.2.5"
-  },
-  "devDependencies": {
-    "@tsconfig/bun": "latest",
-    "@types/node": "25.5.2",
-    "@types/react": "^19.2.14",
-    "typescript": "^6.0.2"
-  }
+	"name": "@buddy/cli",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Terminal UI client for BuddyAgent",
+	"type": "module",
+	"bin": {
+		"buddy-agent": "./src/index.ts"
+	},
+	"scripts": {
+		"start": "bun run src/index.ts",
+		"typecheck": "tsc --noEmit"
+	},
+	"dependencies": {
+		"ink": "^7.0.0",
+		"ink-text-input": "^6.0.0",
+		"react": "^19.2.5"
+	},
+	"devDependencies": {
+		"@tsconfig/bun": "latest",
+		"@types/node": "25.5.2",
+		"@types/react": "^19.2.14",
+		"typescript": "^6.0.2"
+	}
 }

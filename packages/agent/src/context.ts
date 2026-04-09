@@ -1,24 +1,24 @@
-import type { ChatMessage, IncomingMessage } from "@buddy/shared";
-import type { SearchResult } from "@buddy/memory";
-import type { WebSearchResult } from "./tools/webSearch.js";
+import type {ChatMessage, IncomingMessage} from '@buddy/shared'
+import type {WebSearchResult} from './tools/webSearch.js'
+import type {SearchResult} from '@buddy/memory'
 
 export interface ContextWindow {
-  systemPrompt: string;
-  messages: ChatMessage[];
+	systemPrompt: string
+	messages: ChatMessage[]
 }
 
 export interface ContextExtras {
-  /** Pre-formatted time string injected as [Current Time] section. */
-  currentTime?: string;
-  /** Web search results injected as [Web Search Results] section. */
-  searchResults?: WebSearchResult[];
+	/** Pre-formatted time string injected as [Current Time] section. */
+	currentTime?: string
+	/** Web search results injected as [Web Search Results] section. */
+	searchResults?: WebSearchResult[]
 }
 
 const BASE_SYSTEM = `You are Buddy, a highly capable personal AI assistant.
 You are friendly, direct, and efficient.
 You remember details shared in previous conversations and use them proactively.
 Never claim you cannot remember — check the [Memory] facts provided.
-Keep responses concise unless depth is explicitly requested.`;
+Keep responses concise unless depth is explicitly requested.`
 
 /**
  * Build the context window sent to the AI provider.
@@ -26,41 +26,41 @@ Keep responses concise unless depth is explicitly requested.`;
  * the current time, and any pre-fetched web search results.
  */
 export function buildContext(
-  incoming: IncomingMessage,
-  history: ChatMessage[],
-  facts: SearchResult[],
-  displayName?: string,
-  extras?: ContextExtras,
+	incoming: IncomingMessage,
+	history: ChatMessage[],
+	facts: SearchResult[],
+	displayName?: string,
+	extras?: ContextExtras,
 ): ContextWindow {
-  const userSection = displayName ? `\nUser name: ${displayName}` : "";
+	const userSection = displayName ? `\nUser name: ${displayName}` : ''
 
-  const memSection =
-    facts.length > 0
-      ? "\n\n[Memory — relevant facts about the user]\n" +
-        facts.map((f) => `• ${f.content}`).join("\n")
-      : "";
+	const memSection =
+		facts.length > 0
+			? '\n\n[Memory — relevant facts about the user]\n' +
+				facts.map(f => `• ${f.content}`).join('\n')
+			: ''
 
-  const timeSection = extras?.currentTime
-    ? `\n\n[Current Time]\n${extras.currentTime}`
-    : "";
+	const timeSection = extras?.currentTime
+		? `\n\n[Current Time]\n${extras.currentTime}`
+		: ''
 
-  const searchSection =
-    extras?.searchResults && extras.searchResults.length > 0
-      ? "\n\n[Web Search Results]\n" +
-        extras.searchResults
-          .map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`)
-          .join("\n")
-      : "";
+	const searchSection =
+		extras?.searchResults && extras.searchResults.length > 0
+			? '\n\n[Web Search Results]\n' +
+				extras.searchResults
+					.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`)
+					.join('\n')
+			: ''
 
-  const systemPrompt = `${BASE_SYSTEM}${userSection}${memSection}${timeSection}${searchSection}`;
+	const systemPrompt = `${BASE_SYSTEM}${userSection}${memSection}${timeSection}${searchSection}`
 
-  // Keep up to last 20 messages from session history.
-  const trimmedHistory = history.slice(-20);
+	// Keep up to last 20 messages from session history.
+	const trimmedHistory = history.slice(-20)
 
-  const messages: ChatMessage[] = [
-    ...trimmedHistory,
-    { role: "user", content: incoming.text },
-  ];
+	const messages: ChatMessage[] = [
+		...trimmedHistory,
+		{role: 'user', content: incoming.text},
+	]
 
-  return { systemPrompt, messages };
+	return {systemPrompt, messages}
 }
