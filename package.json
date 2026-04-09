@@ -4,13 +4,26 @@
   "author": {
     "name": "involvex"
   },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/involvex/buddy-agent.git"
+  },
   "type": "module",
   "private": true,
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "format": "prettier . --write"
+    "format": "prettier . --write",
+    "typecheck": "bun run typecheck:agent && bun run typecheck:memory && bun run typecheck:platforms && bun run typecheck:providers && bun run typecheck:shared && bun run typecheck:worker",
+    "typecheck:agent": "bun run --filter @buddy/agent typecheck",
+    "typecheck:memory": "bun run --filter @buddy/memory typecheck",
+    "typecheck:platforms": "bun run --filter @buddy/platforms typecheck",
+    "typecheck:providers": "bun run --filter @buddy/providers typecheck",
+    "typecheck:shared": "bun run --filter @buddy/shared typecheck",
+    "typecheck:worker": "bun run --filter @buddy/worker typecheck",
+    "deploy:worker": "bun run --filter @buddy/worker deploy",
+    "start:notify": "bun run --filter @buddy/telegram-notify start"
   },
   "devDependencies": {
     "@types/bun": "latest",

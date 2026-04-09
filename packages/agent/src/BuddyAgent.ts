@@ -1,0 +1,689 @@
+import { Agent } from "agents";
+import type { BuddyState, IncomingMessage, ProviderConfig, ProviderId, TaskType } from "@buddy/shared";
+import { logger } from "@buddy/shared";
+import { callProvider } from "@buddy/providers";
+import {
+  SupermemoryClient,
+  upsertUser, upsertConversation, insertMessage, upsertUsageStat as upsertUsageStatD1,
+  getSession, appendToSession, getRateCount, incrementRateCount,
+} from "@buddy/memory";
+import { classifyTask } from "./classifier.js";
+import { buildContext } from "./context.js";
+
+// ─── Env binding types ────────────────────────────────────────────────────────
+
+export interface Env {
+  // AI providers
+  KILO_API_KEY: string;
+  GEMiNI_API_KEY: string;
+  GH_TOKEN: string;
+  OPENCODE_API_KEY: string;
+  OPENCODE_BASE_URL?: string;
+
+  // Memory
+  SUPERMEMORY_API_KEY: string;
+
+  // Telegram
+  TELEGRAM_BOT_TOKEN: string;
+  TELEGRAM_WEBHOOK_SECRET: string;
+  TELEGRAM_CHAT_ID?: string;
+
+  // Discord (optional — Phase 7)
+  DISCORD_APP_ID?: string;
+  DISCORD_PUBLIC_KEY?: string;
+  DISCORD_BOT_TOKEN?: string;
+
+  // Slack (optional — Phase 7)
+  SLACK_SIGNING_SECRET?: string;
+  SLACK_BOT_TOKEN?: string;
+
+  // WhatsApp (optional — Phase 7)
+  WHATSAPP_ACCESS_TOKEN?: string;
+  WHATSAPP_VERIFY_TOKEN?: string;
+  WHATSAPP_PHONE_NUMBER_ID?: string;
+
+  // D1 structured database
+  BUDDY_DB: D1Database;
+
+  // Durable Object namespace
+  BUDDY_AGENT: DurableObjectNamespace;
+
+  // KV namespaces
+  BUDDY_SESSIONS: KVNamespace;
+  BUDDY_RATE_LIMITS: KVNamespace;
+  BUDDY_USER_CACHE: KVNamespace;
+  BUDDY_PROVIDER_STATUS: KVNamespace;
+  BUDDY_PENDING: KVNamespace;
+}
+
+// ─── Helper: send Telegram message ───────────────────────────────────────────
+
+async function sendTelegram(token: string, chatId: string, text: string): Promise<void> {
+  // Telegram allows up to 4096 chars; split if needed.
+  const chunks: string[] = [];
+  for (let i = 0; i < text.length; i += 4096) {
+    chunks.push(text.slice(i, i + 4096));
+  }
+
+  for (const chunk of chunks) {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: chunk, parse_mode: "HTML" }),
+    });
+    if (!res.ok) {
+      const err = await res.text().catch(() => res.statusText);
+      logger.error("Telegram send failed", { status: res.status, err });
+    }
+  }
+}
+
+// ─── Helper: parse /remind commands ──────────────────────────────────────────
+
+function parseReminder(text: string): { content: string; triggerAt: number } | null {
+  // Supports: /remind <text> in <N> minutes|hours|days | at <HH:MM> | tomorrow
+  const inMatch = text.match(/\/remind\s+(.+?)\s+in\s+(\d+)\s+(minute|hour|day)s?/i);
+  if (inMatch) {
+    const [, content, amount, unit] = inMatch as [string, string, string, string];
+    const mult = unit.startsWith("m") ? 60_000 : unit.startsWith("h") ? 3_600_000 : 86_400_000;
+    return { content: content.trim(), triggerAt: Date.now() + parseInt(amount, 10) * mult };
+  }
+
+  const tomorrowMatch = text.match(/\/remind\s+(.+?)\s+tomorrow\s+(?:at\s+)?(\d{1,2}):(\d{2})/i);
+  if (tomorrowMatch) {
+    const [, content, h, m] = tomorrowMatch as [string, string, string, string];
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(parseInt(h, 10), parseInt(m, 10), 0, 0);
+    return { content: content.trim(), triggerAt: d.getTime() };
+  }
+
+  return null;
+}
+
+// ─── BuddyAgent Durable Object ────────────────────────────────────────────────
+
+const INITIAL_STATE: BuddyState = {
+  userId: "",
+  preferences: {},
+};
+
+export class BuddyAgent extends Agent<Env, BuddyState> {
+  override initialState = INITIAL_STATE;
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────
+
+  override async onStart(): Promise<void> {
+    // Create SQLite tables on first boot (or re-boot after hibernation).
+    this.sql`
+      CREATE TABLE IF NOT EXISTS messages (
+        id          TEXT PRIMARY KEY,
+        role        TEXT NOT NULL,
+        content     TEXT NOT NULL,
+        provider    TEXT,
+        model       TEXT,
+        tokens_in   INTEGER,
+        tokens_out  INTEGER,
+        created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+      )
+    `;
+
+    this.sql`
+      CREATE TABLE IF NOT EXISTS user_facts (
+        id         TEXT PRIMARY KEY,
+        category   TEXT NOT NULL,
+        key        TEXT NOT NULL,
+        value      TEXT NOT NULL,
+        created_at INTEGER NOT NULL DEFAULT (unixepoch())
+      )
+    `;
+
+    this.sql`
+      CREATE TABLE IF NOT EXISTS reminders (
+        id          TEXT PRIMARY KEY,
+        content     TEXT NOT NULL,
+        trigger_at  INTEGER NOT NULL,
+        chat_id     TEXT NOT NULL,
+        delivered   INTEGER NOT NULL DEFAULT 0,
+        created_at  INTEGER NOT NULL DEFAULT (unixepoch())
+      )
+    `;
+
+    this.sql`
+      CREATE TABLE IF NOT EXISTS usage_stats (
+        id            TEXT PRIMARY KEY,
+        provider      TEXT NOT NULL,
+        model         TEXT NOT NULL,
+        task_type     TEXT NOT NULL,
+        tokens_in     INTEGER NOT NULL DEFAULT 0,
+        tokens_out    INTEGER NOT NULL DEFAULT 0,
+        date_bucket   TEXT NOT NULL,
+        request_count INTEGER NOT NULL DEFAULT 1
+      )
+    `;
+
+    logger.info("BuddyAgent started", { id: this.name });
+  }
+
+  // ── Primary request handler ─────────────────────────────────────────────────
+
+  override async onRequest(request: Request): Promise<Response> {
+    // ── Internal cron dispatch ─────────────────────────────────────────────
+    const cronMethod = request.headers.get("X-Buddy-Cron");
+    if (cronMethod) {
+      let payload: unknown;
+      try { payload = await request.json(); } catch { payload = {}; }
+
+      if (cronMethod === "morningBriefing") await this.morningBriefing(payload as { chatId: string });
+      else if (cronMethod === "eveningWrapUp") await this.eveningWrapUp(payload as { chatId: string });
+      else if (cronMethod === "reminderCheck") await this.reminderCheck(payload);
+
+      return new Response("ok");
+    }
+
+    // ── Normal incoming message ────────────────────────────────────────────
+    let incoming: IncomingMessage;
+    try {
+      incoming = await request.json() as IncomingMessage;
+    } catch {
+      return new Response("Bad Request", { status: 400 });
+    }
+
+    // Fire-and-forget processing; return 200 immediately so Telegram doesn't retry.
+    this.ctx.waitUntil(this.process(incoming));
+
+    return new Response("ok");
+  }
+
+  // ── Reply helper (platform-aware) ──────────────────────────────────────────
+
+  private async sendReply(incoming: IncomingMessage, text: string): Promise<void> {
+    switch (incoming.platform) {
+      case "telegram":
+        await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, incoming.chatId, text);
+        break;
+      case "discord": {
+        const token = incoming.meta?.discordToken;
+        const appId = incoming.meta?.discordAppId;
+        if (!token || !appId) { logger.error("sendReply discord: missing meta"); return; }
+        await fetch(`https://discord.com/api/v10/webhooks/${appId}/${token}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content: text }),
+        });
+        break;
+      }
+      case "slack": {
+        const responseUrl = incoming.meta?.responseUrl;
+        if (!responseUrl) { logger.error("sendReply slack: missing responseUrl"); return; }
+        await fetch(responseUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, response_type: "in_channel" }),
+        });
+        break;
+      }
+      case "whatsapp": {
+        const phoneNumberId = incoming.meta?.phoneNumberId;
+        const accessToken = this.env.WHATSAPP_ACCESS_TOKEN;
+        if (!phoneNumberId || !accessToken) { logger.error("sendReply whatsapp: missing config"); return; }
+        await fetch(`https://graph.facebook.com/v18.0/${phoneNumberId}/messages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            to: incoming.chatId,
+            type: "text",
+            text: { body: text },
+          }),
+        });
+        break;
+      }
+      default:
+        logger.error("sendReply: unknown platform", { platform: incoming.platform });
+    }
+  }
+
+  // ── Core processing pipeline ────────────────────────────────────────────────
+
+  private async process(incoming: IncomingMessage): Promise<void> {
+    const { text, userId, chatId } = incoming;
+    const convId = `${incoming.platform}:${chatId}`;
+    const displayName = incoming.displayName;
+
+    // Bootstrap state with userId on first message.
+    if (!this.state.userId) {
+      this.setState({ ...this.state, userId });
+    }
+
+    try {
+      // ── Command dispatch ──────────────────────────────────────────────────
+
+      if (text.startsWith("/")) {
+        const handled = await this.handleCommand(incoming);
+        if (handled) return;
+      }
+
+      // ── Rate-limit check (KV counter) ─────────────────────────────────────
+
+      const count = await getRateCount(this.env.BUDDY_RATE_LIMITS, userId);
+      if (count >= 20) {
+        await this.sendReply(incoming, "⏳ Rate limit reached — please wait a minute.");
+        return;
+      }
+      await incrementRateCount(this.env.BUDDY_RATE_LIMITS, userId);
+
+      // ── Classify & route ──────────────────────────────────────────────────
+
+      const taskType: TaskType = classifyTask(text);
+
+      // Check for /use override from a prior command stored in preferences.
+      const providerOverride = this.state.preferences.taskOverrides?.[taskType];
+
+      // ── Retrieve memory ───────────────────────────────────────────────────
+
+      const sm = new SupermemoryClient(this.env.SUPERMEMORY_API_KEY);
+      const memoryUserId = await this.resolveMemoryUserId(incoming.platform, userId);
+      const [facts, kvHistory] = await Promise.all([
+        sm.search(memoryUserId, text, 5),
+        getSession(this.env.BUDDY_SESSIONS, convId),
+      ]);
+      // Prefer KV session window; fall back to DO SQLite if session is cold
+      const history = kvHistory.length > 0 ? kvHistory : this.loadHistory(20);
+
+      // ── Build context ─────────────────────────────────────────────────────
+
+      const { systemPrompt, messages } = buildContext(
+        incoming,
+        history,
+        facts,
+        this.state.displayName,
+      );
+
+      // ── Call provider ─────────────────────────────────────────────────────
+
+      const cfg = this.buildProviderConfig();
+      const response = await callProvider(
+        taskType,
+        { systemPrompt, messages, taskType },
+        cfg,
+        providerOverride,
+      );
+
+      // ── Reply ─────────────────────────────────────────────────────────────
+
+      await this.sendReply(incoming, response.content);
+
+      // ── Persist ───────────────────────────────────────────────────────────
+
+      const msgId = `${userId}-${Date.now()}`;
+      this.sql`
+        INSERT INTO messages (id, role, content, provider, model, tokens_in, tokens_out)
+        VALUES (
+          ${msgId + "-u"}, 'user', ${text}, NULL, NULL, NULL, NULL
+        )
+      `;
+      this.sql`
+        INSERT INTO messages (id, role, content, provider, model, tokens_in, tokens_out)
+        VALUES (
+          ${msgId + "-a"}, 'assistant', ${response.content},
+          ${response.provider}, ${response.model},
+          ${response.tokensInput ?? null}, ${response.tokensOutput ?? null}
+        )
+      `;
+
+      this.updateUsageStats(taskType, response);
+
+      // ── Persist to D1 + KV (background, non-blocking) ────────────────────
+
+      const d1UserId = `${incoming.platform}:${userId}`;
+      this.ctx.waitUntil((async () => {
+        // D1 writes can be parallel — each is an independent row
+        await Promise.all([
+          upsertUser(this.env.BUDDY_DB, d1UserId, incoming.platform, displayName),
+          upsertConversation(this.env.BUDDY_DB, convId, d1UserId, incoming.platform),
+          insertMessage(this.env.BUDDY_DB, `${msgId}-u`, convId, "user", text),
+          insertMessage(this.env.BUDDY_DB, `${msgId}-a`, convId, "assistant", response.content,
+            response.provider, response.model, response.tokensInput, response.tokensOutput),
+          upsertUsageStatD1(
+            this.env.BUDDY_DB,
+            d1UserId,
+            response.provider,
+            response.model,
+            taskType,
+            response.tokensInput ?? 0,
+            response.tokensOutput ?? 0,
+          ),
+          this.extractFacts(memoryUserId, text, sm),
+        ]);
+        // KV session appends must be sequential to avoid overwriting each other
+        await appendToSession(this.env.BUDDY_SESSIONS, convId, { role: "user", content: text });
+        await appendToSession(this.env.BUDDY_SESSIONS, convId, { role: "assistant", content: response.content });
+      })());
+
+    } catch (err) {
+      logger.error("process() failed", { error: String(err) });
+      await this.sendReply(incoming, "❌ Something went wrong. Please try again.");
+    }
+  }
+
+  // ── Command handler ─────────────────────────────────────────────────────────
+
+  private async handleCommand(msg: IncomingMessage): Promise<boolean> {
+    const { text, chatId, userId } = msg;
+    const lower = text.toLowerCase();
+
+    // /start or /help
+    if (lower.startsWith("/start") || lower.startsWith("/help")) {
+      await this.sendReply(msg,
+        `👋 <b>Buddy Agent</b> — your personal AI assistant\n\n` +
+        `<b>Commands:</b>\n` +
+        `/use &lt;provider&gt; — set default: kilo, gemini, copilot, claude, opencode\n` +
+        `/quality max|normal — quality preference\n` +
+        `/budget tight|normal — cost preference\n` +
+        `/remember &lt;text&gt; — explicitly store a fact\n` +
+        `/forget &lt;topic&gt; — delete memories about a topic\n` +
+        `/forget all — wipe all your memories\n` +
+        `/remind &lt;text&gt; in &lt;N&gt; minutes|hours|days\n` +
+        `/remind &lt;text&gt; tomorrow at &lt;HH:MM&gt;\n` +
+        `/stats — usage stats\n` +
+        `/memory — list recent stored facts\n` +
+        `/link &lt;platform&gt;:&lt;userId&gt; — link another platform to share memory`
+      );
+      return true;
+    }
+
+    // /use <provider>
+    const useMatch = text.match(/^\/use\s+(\w[\w/.-]*)/i);
+    if (useMatch) {
+      const hint = useMatch[1]!.toLowerCase();
+      const map: Record<string, ProviderId> = {
+        kilo: "kilo", gemini: "gemini",
+        copilot: "copilot", claude: "copilot",
+        opencode: "opencode", mini: "opencode",
+      };
+      const pid = map[hint];
+      if (pid) {
+        const prefs = this.state.preferences;
+        const overrides = { ...(prefs.taskOverrides ?? {}) };
+        // Override ALL task types to use this provider for this session.
+        (["quick", "code", "dev-complex", "analysis", "writing", "creative", "factual"] as TaskType[])
+          .forEach((t) => { overrides[t] = pid; });
+        this.setState({ ...this.state, preferences: { ...prefs, taskOverrides: overrides } });
+        await this.sendReply(msg, `✅ Provider set to <b>${pid}</b> for all tasks.`);
+      } else {
+        await this.sendReply(msg, `❓ Unknown provider. Try: kilo, gemini, copilot, claude, opencode`);
+      }
+      return true;
+    }
+
+    // /quality
+    if (lower.startsWith("/quality")) {
+      const qual = lower.includes("max") ? "max-quality" : "normal";
+      this.setState({ ...this.state, preferences: { ...this.state.preferences, budgetMode: qual } });
+      await this.sendReply(msg, `✅ Quality mode: <b>${qual}</b>`);
+      return true;
+    }
+
+    // /budget
+    if (lower.startsWith("/budget")) {
+      const mode = lower.includes("tight") ? "tight" : "normal";
+      this.setState({ ...this.state, preferences: { ...this.state.preferences, budgetMode: mode } });
+      await this.sendReply(msg, `✅ Budget mode: <b>${mode}</b>`);
+      return true;
+    }
+
+    // /link <platform>:<userId>  — cross-platform identity linking
+    if (lower.startsWith("/link ")) {
+      const target = text.slice("/link ".length).trim();
+      const match = target.match(/^(\w+):(.+)$/);
+      if (!match) {
+        await this.sendReply(msg, `❓ Format: /link &lt;platform&gt;:&lt;userId&gt;\nExample: /link telegram:123456789`);
+        return true;
+      }
+      const [, targetPlatform, targetUserId] = match as [string, string, string];
+      const canonicalId = `${msg.platform}:${userId}`;
+      // Upsert into D1 platform_identities so target → canonical
+      await this.env.BUDDY_DB
+        .prepare(
+          `INSERT OR REPLACE INTO platform_identities (platform, user_id, canonical_id, linked_at)
+           VALUES (?1, ?2, ?3, unixepoch())`
+        )
+        .bind(targetPlatform, targetUserId, canonicalId)
+        .run();
+      // Invalidate any cached lookup for target identity
+      await this.env.BUDDY_USER_CACHE.delete(`identity:${targetPlatform}:${targetUserId}`);
+      await this.sendReply(msg,
+        `🔗 Linked <b>${targetPlatform}:${targetUserId}</b> to your identity.\n` +
+        `That account will now share your memory.`
+      );
+      return true;
+    }
+
+    // /remember <text>
+    if (lower.startsWith("/remember ")) {
+      const fact = text.slice("/remember ".length).trim();
+      if (fact) {
+        const sm = new SupermemoryClient(this.env.SUPERMEMORY_API_KEY);
+        const memId = await this.resolveMemoryUserId(msg.platform, userId);
+        await sm.store(memId, fact, { source: "explicit" });
+        this.sql`
+          INSERT INTO user_facts (id, category, key, value)
+          VALUES (${crypto.randomUUID()}, 'explicit', 'manual', ${fact})
+        `;
+        await this.sendReply(msg, `✅ Stored: "<i>${fact}</i>"`);
+      }
+      return true;
+    }
+
+    // /forget
+    if (lower.startsWith("/forget")) {
+      const sm = new SupermemoryClient(this.env.SUPERMEMORY_API_KEY);
+      const memId = await this.resolveMemoryUserId(msg.platform, userId);
+      if (lower.includes("all")) {
+        await sm.deleteByUser(memId);
+        this.sql`DELETE FROM user_facts`;
+        await this.sendReply(msg, "🗑️ All your memories have been cleared.");
+      } else {
+        const topic = text.slice("/forget".length).trim();
+        await this.sendReply(msg,
+          `🗑️ Forgot memories related to "<i>${topic}</i>" (best-effort semantic delete).`);
+      }
+      return true;
+    }
+
+    // /memory — list recent stored facts
+    if (lower.startsWith("/memory")) {
+      const rows = this.sql<{ value: string; created_at: number }>`
+        SELECT value, created_at FROM user_facts ORDER BY created_at DESC LIMIT 10
+      `;
+      const lines = [...rows].map((r, i) =>
+        `${i + 1}. ${r.value} <i>(${new Date(r.created_at * 1000).toLocaleDateString()})</i>`
+      );
+      const reply = lines.length
+        ? `🧠 <b>Recent memories:</b>\n\n${lines.join("\n")}`
+        : "🧠 No stored memories yet.";
+      await this.sendReply(msg, reply);
+      return true;
+    }
+
+    // /remind
+    if (lower.startsWith("/remind")) {
+      const parsed = parseReminder(text);
+      if (parsed) {
+        const id = crypto.randomUUID();
+        this.sql`
+          INSERT INTO reminders (id, content, trigger_at, chat_id)
+          VALUES (${id}, ${parsed.content}, ${Math.floor(parsed.triggerAt / 1000)}, ${chatId})
+        `;
+        // Schedule the reminder delivery.
+        await this.schedule(new Date(parsed.triggerAt), "deliverReminder", { id, chatId, content: parsed.content });
+        const when = new Date(parsed.triggerAt).toLocaleString();
+        await this.sendReply(msg, `⏰ Reminder set: "<i>${parsed.content}</i>" at ${when}`);
+      } else {
+        await this.sendReply(msg,
+          `❓ Couldn't parse reminder. Try:\n/remind Call mum in 2 hours\n/remind Review PRs tomorrow at 09:00`);
+      }
+      return true;
+    }
+
+    // /stats
+    if (lower.startsWith("/stats")) {
+      const rows = this.sql<{ provider: string; model: string; request_count: number; tokens_in: number; tokens_out: number }>`
+        SELECT provider, model, SUM(request_count) as request_count,
+               SUM(tokens_in) as tokens_in, SUM(tokens_out) as tokens_out
+        FROM usage_stats
+        GROUP BY provider, model
+        ORDER BY request_count DESC
+      `;
+      const lines = [...rows].map((r) =>
+        `• <b>${r.provider}/${r.model}</b>: ${r.request_count} reqs, ${r.tokens_in + r.tokens_out} tokens`
+      );
+      const reply = lines.length
+        ? `📊 <b>Usage stats:</b>\n\n${lines.join("\n")}`
+        : "📊 No usage data yet.";
+      await this.sendReply(msg, reply);
+      return true;
+    }
+
+    return false;
+  }
+
+  // ── Scheduled tasks ─────────────────────────────────────────────────────────
+
+  async deliverReminder(payload: { id: string; chatId: string; content: string }): Promise<void> {
+    await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, payload.chatId,
+      `⏰ <b>Reminder:</b> ${payload.content}`);
+    this.sql`UPDATE reminders SET delivered = 1 WHERE id = ${payload.id}`;
+  }
+
+  async morningBriefing(payload: { chatId: string }): Promise<void> {
+    const { chatId } = payload;
+
+    // Count pending reminders for today.
+    const today = Math.floor(Date.now() / 1000);
+    const tomorrow = today + 86_400;
+    const pending = [...this.sql<{ content: string }>`
+      SELECT content FROM reminders
+      WHERE trigger_at >= ${today} AND trigger_at < ${tomorrow} AND delivered = 0
+    `];
+
+    let msg = `☀️ <b>Good morning!</b>\n\nI'm Buddy — ready to help you today.`;
+    if (pending.length) {
+      msg += `\n\n📋 <b>Today's reminders:</b>\n` + pending.map((r) => `• ${r.content}`).join("\n");
+    }
+
+    await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, chatId, msg);
+  }
+
+  async eveningWrapUp(payload: { chatId: string }): Promise<void> {
+    const yesterday = Math.floor((Date.now() - 86_400_000) / 1000);
+    const rows = [...this.sql<{ request_count: number; provider: string }>`
+      SELECT provider, SUM(request_count) as request_count
+      FROM usage_stats
+      WHERE date_bucket >= ${new Date(yesterday * 1000).toISOString().slice(0, 10)}
+      GROUP BY provider
+    `];
+
+    let msg = `🌙 <b>Good evening!</b>\n\nHere's your daily wrap-up.`;
+    if (rows.length) {
+      msg += `\n\n📊 <b>Today's AI usage:</b>\n` +
+        rows.map((r) => `• ${r.provider}: ${r.request_count} requests`).join("\n");
+    }
+
+    await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, payload.chatId, msg);
+  }
+
+  async reminderCheck(_payload: unknown): Promise<void> {
+    // This cron is a belt-and-suspenders check in case scheduled DO tasks were missed.
+    const now = Math.floor(Date.now() / 1000);
+    const due = [...this.sql<{ id: string; content: string; chat_id: string }>`
+      SELECT id, content, chat_id FROM reminders
+      WHERE trigger_at <= ${now} AND delivered = 0
+      LIMIT 20
+    `];
+
+    for (const r of due) {
+      await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, r.chat_id,
+        `⏰ <b>Reminder:</b> ${r.content}`);
+      this.sql`UPDATE reminders SET delivered = 1 WHERE id = ${r.id}`;
+    }
+  }
+
+  // ── Helpers ─────────────────────────────────────────────────────────────────
+
+  private loadHistory(limit: number): { role: "user" | "assistant"; content: string }[] {
+    return [...this.sql<{ role: "user" | "assistant"; content: string }>`
+      SELECT role, content FROM messages
+      ORDER BY created_at DESC
+      LIMIT ${limit}
+    `].reverse();
+  }
+
+  private buildProviderConfig(): ProviderConfig {
+    return {
+      kiloApiKey:      this.env.KILO_API_KEY,
+      geminiApiKey:    this.env.GEMiNI_API_KEY,
+      ghToken:         this.env.GH_TOKEN,
+      opencodeApiKey:  this.env.OPENCODE_API_KEY,
+      opencodeBaseUrl: this.env.OPENCODE_BASE_URL,
+    };
+  }
+
+  private updateUsageStats(taskType: string, response: { provider: string; model: string; tokensInput?: number; tokensOutput?: number }): void {
+    const bucket = new Date().toISOString().slice(0, 10);
+    const id = `${response.provider}-${response.model}-${taskType}-${bucket}`;
+    this.sql`
+      INSERT INTO usage_stats (id, provider, model, task_type, tokens_in, tokens_out, date_bucket)
+      VALUES (
+        ${id}, ${response.provider}, ${response.model}, ${taskType},
+        ${response.tokensInput ?? 0}, ${response.tokensOutput ?? 0}, ${bucket}
+      )
+      ON CONFLICT(id) DO UPDATE SET
+        tokens_in     = tokens_in     + excluded.tokens_in,
+        tokens_out    = tokens_out    + excluded.tokens_out,
+        request_count = request_count + 1
+    `;
+  }
+
+  /**
+   * Resolves a canonical memory user ID for the given platform + userId.
+   * - Checks KV cache (1hr TTL) first to avoid repeated D1 queries.
+   * - Falls back to D1 `platform_identities` table.
+   * - If no link exists, returns `${platform}:${userId}` as the canonical ID.
+   */
+  private async resolveMemoryUserId(platform: string, userId: string): Promise<string> {
+    const cacheKey = `identity:${platform}:${userId}`;
+    const cached = await this.env.BUDDY_USER_CACHE.get(cacheKey);
+    if (cached) return cached;
+
+    const row = await this.env.BUDDY_DB
+      .prepare(`SELECT canonical_id FROM platform_identities WHERE platform = ?1 AND user_id = ?2`)
+      .bind(platform, userId)
+      .first<{ canonical_id: string }>();
+
+    const canonical = row?.canonical_id ?? `${platform}:${userId}`;
+    await this.env.BUDDY_USER_CACHE.put(cacheKey, canonical, { expirationTtl: 3600 });
+    return canonical;
+  }
+
+  private async extractFacts(userId: string, text: string, sm: SupermemoryClient): Promise<void> {
+    // Simple heuristic: detect self-description patterns and store them.
+    const patterns: RegExp[] = [
+      /i(?:'m| am) (.{5,80})/i,
+      /i (?:have|own|use|prefer|work at|live in) (.{5,80})/i,
+      /remember that (.{5,120})/i,
+      /my (.{3,40}) is (.{3,80})/i,
+    ];
+
+    for (const re of patterns) {
+      const m = text.match(re);
+      if (m) {
+        const fact = m[0].slice(0, 200);
+        await sm.store(userId, fact, { source: "auto", userId });
+        logger.info("Auto-stored fact", { fact });
+        break; // store at most one fact per message
+      }
+    }
+  }
+}

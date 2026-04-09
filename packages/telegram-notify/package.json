@@ -1,0 +1,14 @@
+{
+  "name": "@buddy/telegram-notify",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/notifier.ts",
+  "scripts": {
+    "start": "bun run src/notifier.ts",
+    "notify": "bun run src/notifier.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}

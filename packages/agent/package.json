@@ -1,0 +1,20 @@
+{
+  "name": "@buddy/agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@buddy/shared": "*",
+    "@buddy/providers": "*",
+    "@buddy/memory": "*",
+    "agents": "^0.10.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250109.0",
+    "@types/bun": "latest"
+  }
+}
