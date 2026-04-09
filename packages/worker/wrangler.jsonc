@@ -11,7 +11,7 @@
 		"bindings": [
 			{
 				"name": "BUDDY_AGENT",
-				"class_name": "BuddyAgent"
+				"class_name": "BuddyAgent",
 			}
 		]
 	},

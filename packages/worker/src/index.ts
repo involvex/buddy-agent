@@ -146,34 +146,8 @@ export default {
         return new Response("ok");
       }
 
-      // Route to a per-user BuddyAgent Durable Object.
-      const instanceName = `telegram:${incoming.userId}`;
-
-      // Build a synthetic request to forward to the DO.
-      const doReq = new Request("https://buddy-internal/message", {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify(incoming),
-      });
-
-      // Use the Agents SDK router to get (or create) the correct DO instance.
-      const agentResp = await routeAgentRequest(
-        doReq,
-        env,
-        {
-          prefix: "",
-          onError: (err: unknown) => {
-            console.error("DO error:", err);
-            return new Response("Internal Server Error", { status: 500 });
-          },
-        } as Parameters<typeof routeAgentRequest>[2],
-      );
-
-      // If routeAgentRequest doesn't match, fall back to direct DO stub.
-      if (!agentResp || agentResp.status === 404) {
-        const id = env.BUDDY_AGENT.idFromName(instanceName);
-        ctx.waitUntil(env.BUDDY_AGENT.get(id).fetch(doReq));
-      }
+      // Dispatch to a per-user BuddyAgent Durable Object.
+      dispatchToAgent(incoming, env, ctx);
 
       return new Response("ok");
     }
