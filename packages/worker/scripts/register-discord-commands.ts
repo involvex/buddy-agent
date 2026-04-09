@@ -199,6 +199,22 @@ const commands: Command[] = [
 			},
 		],
 	},
+	{
+		name: 'ping',
+		description: 'Check if the bot is responsive',
+	},
+	{
+		name: 'help',
+		description: 'Show this help message',
+		options: [
+			{
+				name: 'command',
+				description: 'Command to get help for',
+				type: STRING,
+				required: false,
+			},
+		],
+	},
 ]
 
 async function register(): Promise<void> {
