@@ -6,6 +6,7 @@ export interface ProviderCallOptions {
   systemPrompt?: string;
   maxTokens?: number;
   temperature?: number;
+  enableSearch?: boolean; // when true, Gemini uses Google Search grounding
 }
 
 /** Every provider adapter implements this contract. */

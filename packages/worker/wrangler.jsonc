@@ -78,6 +78,9 @@
 	//   wrangler secret put OPENCODE_API_KEY
 	//   wrangler secret put OPENCODE_BASE_URL        (optional)
 	//   wrangler secret put SUPERMEMORY_API_KEY
+	// Web search secrets (optional — enables /search and auto-search):
+	//   wrangler secret put TAVILY_API_KEY           (Tavily AI search — primary, free 1000 req/month)
+	//   wrangler secret put EXA_API_KEY              (Exa neural search — fallback, free 1000 req/month)
 	// Platform secrets (Phase 7):
 	//   wrangler secret put DISCORD_APP_ID
 	//   wrangler secret put DISCORD_PUBLIC_KEY

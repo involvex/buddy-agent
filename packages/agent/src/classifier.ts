@@ -35,6 +35,29 @@ const FACTUAL_KEYWORDS = [
   "convert", "calculate", "formula", "fact", "search",
 ];
 
+// ─── Web-search trigger patterns ────────────────────────────────────────────
+
+const SEARCH_TRIGGER_PATTERNS: RegExp[] = [
+  /\/search\b/i,
+  /\bsearch(?:ing)?\s+(?:for|about)\b/i,
+  /\blook(?:ing)?\s+up\b/i,
+  /\bfind\s+(?:me\s+)?(?:information|info|details|news|articles?)\b/i,
+  /\b(?:current|latest|recent|today(?:'s)?|right\s+now|this\s+(?:week|month|year))\b/i,
+  /\b(?:news|weather|temperature|forecast|price|stock|score|standings)\b/i,
+  /\bwho\s+(?:is|are|was|were)\s+(?!i\b)/i,
+  /\bwhat\s+is\s+(?:the\s+)?(?:current|latest|new|recent|today)\b/i,
+  /\bhow\s+much\s+(?:does|is|are|cost)\b/i,
+  /\bis\s+.+\s+(?:open|closed|available|live|down|up)\b/i,
+];
+
+/**
+ * Returns true when the message text suggests the user wants or needs live web data.
+ * Used to decide whether to run a Tavily/Brave pre-LLM search pass.
+ */
+export function needsWebSearch(text: string): boolean {
+  return SEARCH_TRIGGER_PATTERNS.some((re) => re.test(text));
+}
+
 // ─── Classifier ─────────────────────────────────────────────────────────────
 
 function countMatches(text: string, keywords: string[]): number {

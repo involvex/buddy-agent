@@ -7,8 +7,11 @@ import {
   upsertUser, upsertConversation, insertMessage, upsertUsageStat as upsertUsageStatD1,
   getSession, appendToSession, getRateCount, incrementRateCount,
 } from "@buddy/memory";
-import { classifyTask } from "./classifier.js";
+import { classifyTask, needsWebSearch } from "./classifier.js";
 import { buildContext } from "./context.js";
+import type { ContextExtras } from "./context.js";
+import { webSearch } from "./tools/webSearch.js";
+import type { WebSearchResult } from "./tools/webSearch.js";
 
 // ─── Env binding types ────────────────────────────────────────────────────────
 
@@ -19,6 +22,10 @@ export interface Env {
   GH_TOKEN: string;
   OPENCODE_API_KEY: string;
   OPENCODE_BASE_URL?: string;
+
+  // Web search (optional — enables /search command and auto-search)
+  TAVILY_API_KEY?: string;
+  EXA_API_KEY?: string;
 
   // Memory
   SUPERMEMORY_API_KEY: string;
@@ -75,6 +82,26 @@ async function sendTelegram(token: string, chatId: string, text: string): Promis
       const err = await res.text().catch(() => res.statusText);
       logger.error("Telegram send failed", { status: res.status, err });
     }
+  }
+}
+
+// ─── Helper: format current time ─────────────────────────────────────────────
+
+function buildCurrentTime(timezone?: string): string {
+  const now = new Date();
+  const utc = now.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+  if (!timezone) return utc;
+  try {
+    // Validate the IANA timezone before using it
+    new Intl.DateTimeFormat("en", { timeZone: timezone }).format();
+    const local = now.toLocaleString("en-GB", {
+      timeZone: timezone,
+      weekday: "long", year: "numeric", month: "long", day: "numeric",
+      hour: "2-digit", minute: "2-digit", timeZoneName: "short",
+    });
+    return `${utc} | Local (${timezone}): ${local}`;
+  } catch {
+    return utc;
   }
 }
 
@@ -291,6 +318,17 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
       // Prefer KV session window; fall back to DO SQLite if session is cold
       const history = kvHistory.length > 0 ? kvHistory : this.loadHistory(20);
 
+      // ── Time + web search context ─────────────────────────────────────────
+
+      const currentTime = buildCurrentTime(this.state.preferences.timezone);
+
+      let searchResults: WebSearchResult[] = [];
+      if (needsWebSearch(text) && (this.env.TAVILY_API_KEY || this.env.EXA_API_KEY)) {
+        searchResults = await webSearch(text, this.env.TAVILY_API_KEY, this.env.EXA_API_KEY);
+      }
+
+      const extras: ContextExtras = { currentTime, searchResults };
+
       // ── Build context ─────────────────────────────────────────────────────
 
       const { systemPrompt, messages } = buildContext(
@@ -298,14 +336,16 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
         history,
         facts,
         this.state.displayName,
+        extras,
       );
 
       // ── Call provider ─────────────────────────────────────────────────────
 
       const cfg = this.buildProviderConfig();
+      const enableSearch = needsWebSearch(text) || taskType === "factual";
       const response = await callProvider(
         taskType,
-        { systemPrompt, messages, taskType },
+        { systemPrompt, messages, taskType, enableSearch },
         cfg,
         providerOverride,
       );
@@ -381,6 +421,8 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
         `/use &lt;provider&gt; — set default: kilo, gemini, copilot, claude, opencode\n` +
         `/quality max|normal — quality preference\n` +
         `/budget tight|normal — cost preference\n` +
+        `/search &lt;query&gt; — live web search\n` +
+        `/timezone [IANA] — show or set your timezone (e.g. Europe/London)\n` +
         `/remember &lt;text&gt; — explicitly store a fact\n` +
         `/forget &lt;topic&gt; — delete memories about a topic\n` +
         `/forget all — wipe all your memories\n` +
@@ -546,6 +588,48 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
       return true;
     }
 
+    // /search <query>
+    if (lower.startsWith("/search ")) {
+      const query = text.slice("/search ".length).trim();
+      if (!query) {
+        await this.sendReply(msg, "❓ Usage: /search &lt;query&gt;");
+        return true;
+      }
+      if (!this.env.TAVILY_API_KEY && !this.env.EXA_API_KEY) {
+        await this.sendReply(msg, "⚠️ No search API key configured. Set TAVILY_API_KEY or EXA_API_KEY.");
+        return true;
+      }
+      const results = await webSearch(query, this.env.TAVILY_API_KEY, this.env.EXA_API_KEY);
+      if (!results.length) {
+        await this.sendReply(msg, `🔍 No results found for: <i>${query}</i>`);
+        return true;
+      }
+      const lines = results.map((r, i) =>
+        `${i + 1}. <b>${r.title}</b>\n   <a href="${r.url}">${r.url}</a>\n   ${r.snippet}`
+      );
+      await this.sendReply(msg, `🔍 <b>Search:</b> <i>${query}</i>\n\n${lines.join("\n\n")}`);
+      return true;
+    }
+
+    // /timezone [IANA tz]
+    if (lower.startsWith("/timezone")) {
+      const tz = text.slice("/timezone".length).trim();
+      if (!tz) {
+        const current = this.state.preferences.timezone ?? "UTC (default)";
+        await this.sendReply(msg, `🕐 Current timezone: <b>${current}</b>\n\nTo change: /timezone Europe/London`);
+        return true;
+      }
+      try {
+        new Intl.DateTimeFormat("en", { timeZone: tz }).format();
+        this.setState({ ...this.state, preferences: { ...this.state.preferences, timezone: tz } });
+        const now = buildCurrentTime(tz);
+        await this.sendReply(msg, `✅ Timezone set to <b>${tz}</b>\n🕐 Current time: ${now}`);
+      } catch {
+        await this.sendReply(msg, `❌ Invalid timezone: <b>${tz}</b>\nUse an IANA name like <code>Europe/London</code> or <code>America/New_York</code>`);
+      }
+      return true;
+    }
+
     return false;
   }
 
@@ -627,6 +711,8 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
       ghToken:         this.env.GH_TOKEN,
       opencodeApiKey:  this.env.OPENCODE_API_KEY,
       opencodeBaseUrl: this.env.OPENCODE_BASE_URL,
+      searchApiKey:    this.env.TAVILY_API_KEY,
+      exaApiKey:       this.env.EXA_API_KEY,
     };
   }
 

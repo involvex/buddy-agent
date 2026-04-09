@@ -69,5 +69,7 @@ export interface ProviderConfig {
   geminiApiKey: string;
   ghToken: string;
   opencodeApiKey: string;
-  opencodeBaseUrl?: string; // defaults to https://api.opencode.dev/v1 if not set
+  opencodeBaseUrl?: string;    // defaults to https://api.opencode.dev/v1 if not set
+  searchApiKey?: string;       // Tavily API key for web search (primary)
+  exaApiKey?: string;          // Exa API key for web search (fallback)
 }
