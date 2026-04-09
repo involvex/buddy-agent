@@ -1,4 +1,4 @@
-import { Agent } from "agents";
+import { Agent, type Connection, type WSMessage } from "agents";
 import type { BuddyState, IncomingMessage, ProviderConfig, ProviderId, TaskType } from "@buddy/shared";
 import { logger } from "@buddy/shared";
 import { callProvider } from "@buddy/providers";
@@ -48,6 +48,9 @@ export interface Env {
   WHATSAPP_ACCESS_TOKEN?: string;
   WHATSAPP_VERIFY_TOKEN?: string;
   WHATSAPP_PHONE_NUMBER_ID?: string;
+
+  // CLI
+  CLI_SECRET?: string;
 
   // D1 structured database
   BUDDY_DB: D1Database;
@@ -197,6 +200,27 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
     logger.info("BuddyAgent started", { id: this.name });
   }
 
+  // ── WebSocket handler (CLI platform) ───────────────────────────────────────
+
+  override onMessage(conn: Connection, message: WSMessage): void {
+    try {
+      const raw = typeof message === 'string' ? message : new TextDecoder().decode(message as ArrayBuffer);
+      const data = JSON.parse(raw) as Record<string, unknown>;
+      if (data.type !== 'message' || typeof data.text !== 'string') return;
+      const userId = this.name.split(':')[1] ?? 'local';
+      const incoming: IncomingMessage = {
+        platform: 'cli',
+        userId,
+        chatId: this.name,
+        text: data.text,
+        timestamp: typeof data.timestamp === 'number' ? data.timestamp : Date.now(),
+      };
+      this.ctx.waitUntil(this.process(incoming));
+    } catch {
+      // ignore malformed messages
+    }
+  }
+
   // ── Primary request handler ─────────────────────────────────────────────────
 
   override async onRequest(request: Request): Promise<Response> {
@@ -269,6 +293,10 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
             text: { body: text },
           }),
         });
+        break;
+      }
+      case "cli": {
+        this.broadcast(JSON.stringify({ type: "reply", text }));
         break;
       }
       default:

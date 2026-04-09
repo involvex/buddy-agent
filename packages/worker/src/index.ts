@@ -1,4 +1,3 @@
-import { routeAgentRequest } from "agents";
 import { BuddyAgent } from "@buddy/agent";
 import type { Env } from "@buddy/agent";
 import type { IncomingMessage } from "@buddy/shared";
@@ -272,9 +271,22 @@ export default {
     // if (url.pathname === "/webhook/whatsapp" && request.method === "GET") { ... }
     // if (url.pathname === "/webhook/whatsapp" && request.method === "POST") { ... }
 
-    // ── Agents SDK DO routing (for direct /agents/* calls) ─────────────────
-    const agentRouted = await routeAgentRequest(request, env);
-    if (agentRouted) return agentRouted;
+    // ── CLI WebSocket routing (/agents/BuddyAgent/:instanceName) ───────────
+    // routeAgentRequest() looks for env[agentName] but our binding is BUDDY_AGENT,
+    // not BuddyAgent — so we route manually to bypass the name mismatch.
+    if (url.pathname.startsWith('/agents/BuddyAgent/')) {
+      if (env.CLI_SECRET) {
+        const secret = request.headers.get('x-cli-secret') ?? url.searchParams.get('secret');
+        if (!secret || secret !== env.CLI_SECRET) {
+          return new Response('Unauthorized', { status: 401 });
+        }
+      }
+      const instanceName = url.pathname.slice('/agents/BuddyAgent/'.length);
+      if (!instanceName) return new Response('Not Found', { status: 404 });
+      const id = env.BUDDY_AGENT.idFromName(instanceName);
+      const stub = env.BUDDY_AGENT.get(id);
+      return stub.fetch(request);
+    }
 
     return new Response("Not Found", { status: 404 });
   },

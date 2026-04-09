@@ -13,7 +13,7 @@ export type ProviderId = "kilo" | "gemini" | "copilot" | "opencode";
 
 export type CopilotModel = "gpt-4o" | "gpt-5.1-mini" | "github/claude-sonnet-4.6";
 
-export type Platform = "telegram" | "discord" | "slack" | "whatsapp";
+export type Platform = "telegram" | "discord" | "slack" | "whatsapp" | "cli";
 
 // ─── Conversation / message types ──────────────────────────────────────────
 
