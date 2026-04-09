@@ -3,6 +3,7 @@ import React, {useState, useEffect, useCallback} from 'react'
 import {Box, Text, useApp, useInput} from 'ink'
 import {type CliConfig} from './config.js'
 import TextInput from 'ink-text-input'
+import clear from 'clear'
 
 const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 
@@ -93,6 +94,16 @@ export function App({config}: AppProps): React.ReactElement {
 	}, [client])
 
 	useInput((_, key) => {
+		if (input == '/') {
+			clear()
+
+			messages.push({
+				id: crypto.randomUUID(),
+				role: 'buddy',
+				text: HELP_TEXT,
+				timestamp: Date.now(),
+			})
+		}
 		if (key.ctrl && key.escape) {
 			client.disconnect()
 			exit()
@@ -112,6 +123,7 @@ export function App({config}: AppProps): React.ReactElement {
 			}
 
 			if (text === '/clear') {
+				clear()
 				setMessages([])
 				return
 			}
