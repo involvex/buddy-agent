@@ -1,6 +1,7 @@
 import type {IncomingMessage} from '@buddy/shared'
 import {BuddyAgent} from '@buddy/agent'
 import type {Env} from '@buddy/agent'
+import {getAgentByName} from 'agents'
 
 export {BuddyAgent}
 
@@ -135,6 +136,32 @@ function dispatchToAgent(
 	})
 
 	ctx.waitUntil(stub.fetch(doReq))
+}
+
+function isCliAgentPath(pathname: string): boolean {
+	return /^\/agents\/(?:BuddyAgent|buddy-agent)\/cli:/.test(pathname)
+}
+
+function getCliAgentInstanceName(pathname: string): string | null {
+	for (const prefix of ['/agents/BuddyAgent/', '/agents/buddy-agent/']) {
+		if (!pathname.startsWith(prefix)) continue
+
+		const instanceName = pathname.slice(prefix.length)
+		return instanceName.startsWith('cli:') ? instanceName : null
+	}
+
+	return null
+}
+
+function authorizeCliAgentRequest(request: Request, env: Env): Response | void {
+	const url = new URL(request.url)
+	if (!isCliAgentPath(url.pathname) || !env.CLI_SECRET) return
+
+	const secret =
+		request.headers.get('x-cli-secret') ?? url.searchParams.get('secret')
+	if (!secret || secret !== env.CLI_SECRET) {
+		return new Response('Unauthorized', {status: 401})
+	}
 }
 
 // ─── Worker export ────────────────────────────────────────────────────────────
@@ -334,22 +361,13 @@ export default {
 		// if (url.pathname === "/webhook/whatsapp" && request.method === "GET") { ... }
 		// if (url.pathname === "/webhook/whatsapp" && request.method === "POST") { ... }
 
-		// ── CLI WebSocket routing (/agents/BuddyAgent/:instanceName) ───────────
-		// routeAgentRequest() looks for env[agentName] but our binding is BUDDY_AGENT,
-		// not BuddyAgent — so we route manually to bypass the name mismatch.
-		if (url.pathname.startsWith('/agents/BuddyAgent/')) {
-			if (env.CLI_SECRET) {
-				const secret =
-					request.headers.get('x-cli-secret') ?? url.searchParams.get('secret')
-				if (!secret || secret !== env.CLI_SECRET) {
-					return new Response('Unauthorized', {status: 401})
-				}
-			}
-			const instanceName = url.pathname.slice('/agents/BuddyAgent/'.length)
-			if (!instanceName) return new Response('Not Found', {status: 404})
-			const id = env.BUDDY_AGENT.idFromName(instanceName)
-			const stub = env.BUDDY_AGENT.get(id)
-			return stub.fetch(request)
+		const cliInstanceName = getCliAgentInstanceName(url.pathname)
+		if (cliInstanceName) {
+			const authResponse = authorizeCliAgentRequest(request, env)
+			if (authResponse) return authResponse
+
+			const agent = await getAgentByName(env.BUDDY_AGENT, cliInstanceName)
+			return agent.fetch(request)
 		}
 
 		return new Response('Not Found', {status: 404})

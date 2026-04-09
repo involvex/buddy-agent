@@ -68,7 +68,7 @@ export interface Env {
 	BUDDY_DB: D1Database
 
 	// Durable Object namespace
-	BUDDY_AGENT: DurableObjectNamespace
+	BUDDY_AGENT: DurableObjectNamespace<BuddyAgent>
 
 	// KV namespaces
 	BUDDY_SESSIONS: KVNamespace
