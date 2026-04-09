@@ -92,7 +92,7 @@ async function searchExa(query: string, apiKey: string): Promise<WebSearchResult
   const data = responseJson as ExaResponse;
 
   return data.results.map((r) => ({
-    title: r.title ?? r.url,
+    title: r.title,
     url: r.url,
     snippet: (r.text ?? "").slice(0, 400),
     score: r.score,

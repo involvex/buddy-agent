@@ -77,7 +77,7 @@ export function classifyTask(text: string): TaskType {
   // Check for explicit /use commands first.
   const useMatch = /^\/use\s+(\w+)/i.exec(text);
   if (useMatch) {
-    const hint = useMatch[1]!.toLowerCase();
+    const hint = (useMatch[1] ?? "").toLowerCase();
     if (hint === "claude") return "analysis";
     if (hint === "copilot") return "dev-complex";
     if (hint === "gemini") return "factual";

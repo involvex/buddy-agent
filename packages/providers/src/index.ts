@@ -54,7 +54,7 @@ export async function callProvider(
   const registry = buildRegistry(cfg);
 
   // Build fallback chain from routing matrix; override just moves primary to front.
-  let chain = [...(ROUTING_MATRIX[taskType] ?? ROUTING_MATRIX.quick)];
+  let chain = [...ROUTING_MATRIX[taskType]];
   if (providerOverride) {
     const idx = chain.findIndex((e) => e.provider === providerOverride);
     if (idx > 0) {

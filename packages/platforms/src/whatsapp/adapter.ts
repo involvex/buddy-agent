@@ -44,15 +44,17 @@ export class WhatsAppAdapter implements PlatformAdapter {
 
   parseIncoming(payload: unknown): IncomingMessage | null {
     const body = payload as WAWebhookBody;
-    if (body?.object !== "whatsapp_business_account") return null;
+    if (body.object !== "whatsapp_business_account") return null;
 
-    const change = body.entry?.[0]?.changes?.[0];
+    const entry = body.entry[0] as WAEntry | undefined;
+    const change = entry?.changes[0];
     const value = change?.value;
-    const msg = value?.messages?.[0];
+    if (!value) return null;
+    const msg = value.messages?.[0];
     if (msg?.type !== "text") return null;
 
-    const phoneNumberId = value.metadata?.phone_number_id;
-    const displayName = value.contacts?.[0]?.profile?.name;
+    const phoneNumberId = value.metadata.phone_number_id;
+    const displayName = value.contacts?.[0]?.profile.name;
 
     return {
       platform: "whatsapp",
@@ -63,7 +65,7 @@ export class WhatsAppAdapter implements PlatformAdapter {
       timestamp: parseInt(msg.timestamp, 10) * 1000,
       displayName,
       meta: {
-        phoneNumberId: phoneNumberId ?? "",
+        phoneNumberId,
       },
       raw: payload,
     };

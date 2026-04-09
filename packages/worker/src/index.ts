@@ -264,52 +264,13 @@ export default {
       return new Response("ok");
     }
 
-    // ── WhatsApp webhook — challenge verification (GET) ─────────────────────
-    if (url.pathname === "/webhook/whatsapp" && request.method === "GET") {
-      const mode      = url.searchParams.get("hub.mode");
-      const token     = url.searchParams.get("hub.verify_token");
-      const challenge = url.searchParams.get("hub.challenge");
-
-      if (mode === "subscribe" && token === env.WHATSAPP_VERIFY_TOKEN) {
-        return new Response(challenge ?? "", { status: 200 });
-      }
-      return new Response("Forbidden", { status: 403 });
-    }
-
-    // ── WhatsApp webhook — incoming messages (POST) ─────────────────────────
-    if (url.pathname === "/webhook/whatsapp" && request.method === "POST") {
-      let body: unknown;
-      try { body = await request.json(); } catch { return new Response("Bad Request", { status: 400 }); }
-
-      const entry   = ((body as Record<string, unknown>).entry as unknown[])?.[0] as Record<string, unknown> | undefined;
-      const change  = (entry?.changes as unknown[])?.[0] as Record<string, unknown> | undefined;
-      const value   = change?.value as Record<string, unknown> | undefined;
-      const message = (value?.messages as unknown[])?.[0] as Record<string, unknown> | undefined;
-
-      if (!message) return new Response("ok");
-
-      const text = ((message.text as Record<string, unknown> | undefined)?.body as string | undefined) ?? "";
-      if (!text) return new Response("ok");
-
-      const phoneNumberId = ((value?.metadata as Record<string, unknown> | undefined)?.phone_number_id as string | undefined) ?? "";
-      const userId        = (message.from as string | undefined) ?? "unknown";
-
-      const incoming: IncomingMessage = {
-        platform:  "whatsapp",
-        userId,
-        chatId:    userId,
-        text,
-        messageId: (message.id as string | undefined) ?? "",
-        timestamp: Date.now(),
-        meta:      { phoneNumberId },
-        raw:       body,
-      };
-
-      dispatchToAgent(incoming, env, ctx);
-      return new Response(JSON.stringify({ status: "ok" }), {
-        headers: { "Content-Type": "application/json" },
-      });
-    }
+    // ── WhatsApp webhook — DISABLED ────────────────────────────────────────
+    // Baileys (WhatsApp Web, QR login) requires persistent Node.js — incompatible with
+    // Cloudflare Workers. Meta Cloud API requires a WhatsApp Business Account.
+    // Re-enable when a compatible integration is available.
+    //
+    // if (url.pathname === "/webhook/whatsapp" && request.method === "GET") { ... }
+    // if (url.pathname === "/webhook/whatsapp" && request.method === "POST") { ... }
 
     // ── Agents SDK DO routing (for direct /agents/* calls) ─────────────────
     const agentRouted = await routeAgentRequest(request, env);

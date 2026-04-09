@@ -73,7 +73,7 @@ export class DiscordAdapter implements PlatformAdapter {
   parseIncoming(payload: unknown): IncomingMessage | null {
     const interaction = payload as DiscordInteraction;
     // Only handle slash commands (type 2); type 1 (PING) is handled at the worker level
-    if (interaction?.type !== 2) return null;
+    if (interaction.type !== 2) return null;
 
     const user = interaction.user ?? interaction.member?.user;
     if (!user) return null;

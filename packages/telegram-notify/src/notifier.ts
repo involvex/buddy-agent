@@ -137,8 +137,8 @@ interface GitInfo {
 
 function git(...args: string[]): string {
   const res = spawnSync("git", args, { encoding: "utf-8", timeout: 5000 });
-  if (res.status !== 0) throw new Error(res.stderr ?? "git error");
-  return res.stdout?.trim() ?? "";
+  if (res.status !== 0) throw new Error(res.stderr || "git error");
+  return res.stdout.trim();
 }
 
 function getGitInfo(cwd: string): GitInfo {
@@ -292,7 +292,7 @@ async function tgPost(method: string, body: Record<string, unknown>): Promise<un
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const json = await res.json();
+  const json = await res.json() as { ok: boolean; description?: string; result: unknown };
   if (!json.ok) throw new Error(`Telegram API error: ${json.description ?? method}`);
   return json.result;
 }

@@ -36,7 +36,7 @@ export class TelegramAdapter implements PlatformAdapter {
 
   parseIncoming(payload: unknown): IncomingMessage | null {
     const update = payload as TelegramUpdate;
-    const msg = update?.message;
+    const msg = update.message;
     if (!msg?.text || !msg.from) return null;
 
     return {
