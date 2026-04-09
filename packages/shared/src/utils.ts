@@ -32,7 +32,7 @@ export function sanitiseInput(text: string, maxLen = 8000): string {
 
 /** Parse a simple cost string like "€47" → 47 */
 export function parseCurrency(text: string): number | null {
-  const m = text.match(/[\d.,]+/);
+  const m = /[\d.,]+/.exec(text);
   if (!m) return null;
   return parseFloat(m[0].replace(",", "."));
 }
@@ -49,7 +49,7 @@ export async function withRetry<T>(
   fn: () => Promise<T>,
   opts: { maxAttempts?: number; baseDelayMs?: number; label?: string } = {},
 ): Promise<T> {
-  const { maxAttempts = 3, baseDelayMs = 1000, label = "operation" } = opts;
+  const { maxAttempts = 3, baseDelayMs = 1000 } = opts;
   let lastErr: unknown;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {

@@ -33,13 +33,13 @@ export class GeminiProvider implements ProviderAdapter {
     };
 
     if (opts.systemPrompt) {
-      config["systemInstruction"] = opts.systemPrompt;
+      config.systemInstruction = opts.systemPrompt;
     }
 
     // Enable Gemini's native Google Search grounding when requested.
     // No extra API key needed — the Gemini API handles it internally.
     if (opts.enableSearch) {
-      config["tools"] = [{ googleSearch: {} }];
+      config.tools = [{ googleSearch: {} }];
     }
 
     try {

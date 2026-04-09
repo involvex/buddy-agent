@@ -4,6 +4,11 @@ import type { ProviderAdapter, ProviderCallOptions } from "./types.js";
 
 const BASE_URL = "https://api.githubcopilot.com";
 
+interface OpenAICompatibleResponse {
+  choices?: { message?: { content?: string } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
 export class CopilotProvider implements ProviderAdapter {
   readonly id = "copilot";
 
@@ -43,10 +48,8 @@ export class CopilotProvider implements ProviderAdapter {
       throw new ProviderError("copilot", `HTTP ${res.status}: ${text}`);
     }
 
-    const data = (await res.json()) as {
-      choices: { message: { content: string } }[];
-      usage?: { prompt_tokens: number; completion_tokens: number };
-    };
+    const responseJson: unknown = await res.json();
+    const data = responseJson as OpenAICompatibleResponse;
 
     const content = data.choices?.[0]?.message?.content ?? "";
 

@@ -51,8 +51,9 @@ export class SupermemoryClient {
       return [];
     }
 
-    const data = (await res.json()) as { results?: SearchResult[] };
-    return data.results ?? [];
+    const responseJson: unknown = await res.json();
+    const data = responseJson as { results: SearchResult[] };
+    return data.results;
   }
 
   async deleteByUser(userId: string): Promise<void> {

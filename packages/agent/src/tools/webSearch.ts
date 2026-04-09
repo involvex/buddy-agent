@@ -36,7 +36,7 @@ export async function webSearch(
 // ─── Tavily ─────────────────────────────────────────────────────────────────
 
 interface TavilyResponse {
-  results: Array<{ title: string; url: string; content: string; score?: number }>;
+  results: { title: string; url: string; content: string; score?: number }[];
   answer?: string;
 }
 
@@ -54,7 +54,8 @@ async function searchTavily(query: string, apiKey: string): Promise<WebSearchRes
 
   if (!res.ok) throw new Error(`Tavily ${res.status}: ${await res.text().catch(() => "")}`);
 
-  const data = (await res.json()) as TavilyResponse;
+  const responseJson: unknown = await res.json();
+  const data = responseJson as TavilyResponse;
 
   return data.results.map((r) => ({
     title: r.title,
@@ -67,7 +68,7 @@ async function searchTavily(query: string, apiKey: string): Promise<WebSearchRes
 // ─── Exa ─────────────────────────────────────────────────────────────────────
 
 interface ExaResponse {
-  results: Array<{ title: string; url: string; text?: string; score?: number }>;
+  results: { title: string; url: string; text?: string; score?: number }[];
 }
 
 async function searchExa(query: string, apiKey: string): Promise<WebSearchResult[]> {
@@ -87,12 +88,13 @@ async function searchExa(query: string, apiKey: string): Promise<WebSearchResult
 
   if (!res.ok) throw new Error(`Exa ${res.status}: ${await res.text().catch(() => "")}`);
 
-  const data = (await res.json()) as ExaResponse;
+  const responseJson: unknown = await res.json();
+  const data = responseJson as ExaResponse;
 
   return data.results.map((r) => ({
-    title: r.title,
+    title: r.title ?? r.url,
     url: r.url,
-    snippet: r.text?.slice(0, 400) ?? "",
+    snippet: (r.text ?? "").slice(0, 400),
     score: r.score,
   }));
 }

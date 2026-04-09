@@ -109,16 +109,20 @@ function buildCurrentTime(timezone?: string): string {
 
 function parseReminder(text: string): { content: string; triggerAt: number } | null {
   // Supports: /remind <text> in <N> minutes|hours|days | at <HH:MM> | tomorrow
-  const inMatch = text.match(/\/remind\s+(.+?)\s+in\s+(\d+)\s+(minute|hour|day)s?/i);
+  const inMatch = /\/remind\s+(.+?)\s+in\s+(\d+)\s+(minute|hour|day)s?/i.exec(text);
   if (inMatch) {
-    const [, content, amount, unit] = inMatch as [string, string, string, string];
+    const content = inMatch[1] ?? "";
+    const amount = inMatch[2] ?? "";
+    const unit = inMatch[3] ?? "";
     const mult = unit.startsWith("m") ? 60_000 : unit.startsWith("h") ? 3_600_000 : 86_400_000;
     return { content: content.trim(), triggerAt: Date.now() + parseInt(amount, 10) * mult };
   }
 
-  const tomorrowMatch = text.match(/\/remind\s+(.+?)\s+tomorrow\s+(?:at\s+)?(\d{1,2}):(\d{2})/i);
+  const tomorrowMatch = /\/remind\s+(.+?)\s+tomorrow\s+(?:at\s+)?(\d{1,2}):(\d{2})/i.exec(text);
   if (tomorrowMatch) {
-    const [, content, h, m] = tomorrowMatch as [string, string, string, string];
+    const content = tomorrowMatch[1] ?? "";
+    const h = tomorrowMatch[2] ?? "0";
+    const m = tomorrowMatch[3] ?? "0";
     const d = new Date();
     d.setDate(d.getDate() + 1);
     d.setHours(parseInt(h, 10), parseInt(m, 10), 0, 0);
@@ -140,6 +144,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
+  // eslint-disable-next-line @typescript-eslint/require-await
   override async onStart(): Promise<void> {
     // Create SQLite tables on first boot (or re-boot after hibernation).
     this.sql`
@@ -211,7 +216,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
     // ── Normal incoming message ────────────────────────────────────────────
     let incoming: IncomingMessage;
     try {
-      incoming = await request.json() as IncomingMessage;
+      incoming = await request.json();
     } catch {
       return new Response("Bad Request", { status: 400 });
     }
@@ -436,8 +441,9 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
     }
 
     // /use <provider>
-    const useMatch = text.match(/^\/use\s+(\w[\w/.-]*)/i);
+    const useMatch = /^\/use\s+(\w[\w/.-]*)/i.exec(text);
     if (useMatch) {
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       const hint = useMatch[1]!.toLowerCase();
       const map: Record<string, ProviderId> = {
         kilo: "kilo", gemini: "gemini",
@@ -478,12 +484,13 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
     // /link <platform>:<userId>  — cross-platform identity linking
     if (lower.startsWith("/link ")) {
       const target = text.slice("/link ".length).trim();
-      const match = target.match(/^(\w+):(.+)$/);
+      const match = /^(\w+):(.+)$/.exec(target);
       if (!match) {
         await this.sendReply(msg, `❓ Format: /link &lt;platform&gt;:&lt;userId&gt;\nExample: /link telegram:123456789`);
         return true;
       }
-      const [, targetPlatform, targetUserId] = match as [string, string, string];
+      const targetPlatform = match[1] ?? "";
+      const targetUserId = match[2] ?? "";
       const canonicalId = `${msg.platform}:${userId}`;
       // Upsert into D1 platform_identities so target → canonical
       await this.env.BUDDY_DB

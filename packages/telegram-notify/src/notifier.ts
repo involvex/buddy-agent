@@ -5,7 +5,7 @@
  * Runs as a CLI tool via `bun run src/notifier.ts <message> [flags]`
  */
 
-import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync, existsSync, readdirSync, statSync } from "fs";
 import { join, extname } from "path";
 import { spawnSync } from "child_process";
 
@@ -61,7 +61,7 @@ function loadConfig(): AppConfig {
   const configPath = join(import.meta.dirname, "..", "config.json");
   if (existsSync(configPath)) {
     try {
-      const raw = JSON.parse(readFileSync(configPath, "utf-8"));
+      const raw = JSON.parse(readFileSync(configPath, "utf-8")) as unknown;
       return deepMerge(defaults, substituteEnv(raw)) as AppConfig;
     } catch {
       // fall through to defaults
@@ -147,9 +147,9 @@ function getGitInfo(cwd: string): GitInfo {
     const status = git("-C", cwd, "status", "--porcelain");
     const changes = { added: 0, modified: 0, deleted: 0 };
     for (const line of status.split("\n").filter(Boolean)) {
-      if (line[0] === "A") changes.added++;
-      else if (line[0] === "M") changes.modified++;
-      else if (line[0] === "D") changes.deleted++;
+      if (line.startsWith("A")) changes.added++;
+      else if (line.startsWith("M")) changes.modified++;
+      else if (line.startsWith("D")) changes.deleted++;
     }
     return { branch, has_changes: status.trim().length > 0, changes };
   } catch {
@@ -159,7 +159,7 @@ function getGitInfo(cwd: string): GitInfo {
 
 function getNodeProjectType(pkgPath: string): string {
   try {
-    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8"));
+    const pkg = JSON.parse(readFileSync(pkgPath, "utf-8")) as unknown as { name?: string; dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
     const deps = { ...pkg.dependencies, ...pkg.devDependencies };
     if ("next" in deps) return "Next.js";
     if ("react" in deps) return "React";
@@ -197,7 +197,6 @@ function detectProjectType(cwd: string): string {
 
 function getFileStats(cwd: string): Record<string, unknown> | null {
   try {
-    const { readdirSync, statSync } = require("fs");
     const ignoreDirs = new Set(["node_modules", "__pycache__", "venv", ".git"]);
     let totalFiles = 0, totalDirs = 0;
     const extensions: Record<string, number> = {};
@@ -222,7 +221,7 @@ function getFileStats(cwd: string): Record<string, unknown> | null {
     );
     return { total_files: totalFiles, total_dirs: totalDirs, top_extensions: topExtensions };
   } catch (e) {
-    log("ERROR", `Error getting file stats: ${e}`);
+    log("ERROR", `Error getting file stats: ${e instanceof Error ? e.message : String(e)}`);
     return null;
   }
 }
@@ -293,7 +292,7 @@ async function tgPost(method: string, body: Record<string, unknown>): Promise<un
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const json = await res.json() as { ok: boolean; result?: unknown; description?: string };
+  const json = await res.json();
   if (!json.ok) throw new Error(`Telegram API error: ${json.description ?? method}`);
   return json.result;
 }
@@ -338,7 +337,7 @@ async function withRetry<T>(fn: () => Promise<T>, maxAttempts: number, delayMs: 
       return await fn();
     } catch (err) {
       lastErr = err;
-      log("ERROR", `Attempt ${attempt}/${maxAttempts} failed: ${err}`);
+      log("ERROR", `Attempt ${attempt}/${maxAttempts} failed: ${err instanceof Error ? err.message : String(err)}`);
       if (attempt < maxAttempts) await sleep(delayMs * attempt);
     }
   }
@@ -394,7 +393,7 @@ async function pollForResponse(messageId: number, timeoutSeconds: number): Promi
       const updates = await getUpdates(undefined, 10);
       for (const update of updates) {
         const cq = update.callback_query;
-        if (cq && cq.message.message_id === messageId) {
+        if (cq?.message.message_id === messageId) {
           const response = cq.data;
           await answerCallbackQuery(cq.id);
           await editMessageText(
@@ -409,7 +408,7 @@ async function pollForResponse(messageId: number, timeoutSeconds: number): Promi
       }
       await sleep(1000);
     } catch (e) {
-      log("ERROR", `Error polling for response: ${e}`);
+      log("ERROR", `Error polling for response: ${e instanceof Error ? e.message : String(e)}`);
       await sleep(2000);
     }
   }
@@ -503,7 +502,7 @@ async function startConversation(initialMessage: string, sessionId?: string): Pr
   return id;
 }
 
-async function continueConversation(sessionId: string, message: string, options: string[] = []): Promise<string | null> {
+async function _continueConversation(sessionId: string, message: string, options: string[] = []): Promise<string | null> {
   const session = activeSessions.get(sessionId);
   if (!session) { log("ERROR", `Session ${sessionId} not found`); return null; }
   if (isExpired(session, config.conversation.session_timeout)) {
@@ -517,7 +516,7 @@ async function continueConversation(sessionId: string, message: string, options:
   return response;
 }
 
-function endConversation(sessionId: string): void {
+function _endConversation(sessionId: string): void {
   const session = activeSessions.get(sessionId);
   if (!session) return;
   if (config.conversation.store_history) {
@@ -568,8 +567,11 @@ function parseArgs(): CliArgs {
         break;
       case "--options":
       case "-o":
-        while (argv[i + 1] !== undefined && !argv[i + 1]!.startsWith("-")) {
-          args.options.push(argv[++i]!);
+        while (i + 1 < argv.length) {
+          const nextArg = argv[i + 1];
+          if (!nextArg || nextArg.startsWith("-")) break;
+          args.options.push(nextArg);
+          i++;
         }
         break;
       case "--timeout":
@@ -626,10 +628,10 @@ async function main(): Promise<void> {
       await sendSimpleNotification(args.message);
     }
   } catch (err) {
-    log("ERROR", `Fatal: ${err}`);
+    log("ERROR", `Fatal: ${err instanceof Error ? err.message : String(err)}`);
     if (args.debug) console.error(err);
     process.exit(1);
   }
 }
 
-main();
+void main();

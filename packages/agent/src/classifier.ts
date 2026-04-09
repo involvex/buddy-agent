@@ -75,7 +75,7 @@ function hasCode(text: string): boolean {
  */
 export function classifyTask(text: string): TaskType {
   // Check for explicit /use commands first.
-  const useMatch = text.match(/^\/use\s+(\w+)/i);
+  const useMatch = /^\/use\s+(\w+)/i.exec(text);
   if (useMatch) {
     const hint = useMatch[1]!.toLowerCase();
     if (hint === "claude") return "analysis";

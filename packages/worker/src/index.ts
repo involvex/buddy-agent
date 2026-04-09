@@ -20,10 +20,10 @@ function parseTelegramUpdate(body: unknown): IncomingMessage | null {
   const from = msg.from as Record<string, unknown> | undefined;
   const chat = msg.chat as Record<string, unknown>;
 
-  const userId = String(from?.id ?? "unknown");
-  const chatId = String(chat.id);
-  const text   = String(msg.text ?? msg.caption ?? "");
-  const msgId  = String(msg.message_id ?? "");
+  const userId = String((from?.id as string | number | undefined) ?? "unknown");
+  const chatId = String(chat.id as string | number);
+  const text   = (msg.text as string | undefined) ?? (msg.caption as string | undefined) ?? "";
+  const msgId  = String((msg.message_id as string | number | undefined) ?? "");
 
   if (!text.trim()) return null;
 
@@ -33,7 +33,7 @@ function parseTelegramUpdate(body: unknown): IncomingMessage | null {
     chatId,
     text,
     messageId:   msgId,
-    displayName: String(from?.first_name ?? ""),
+    displayName: (from?.first_name as string | undefined) ?? "",
     timestamp:   Date.now(),
     raw:         body,
   };
@@ -172,7 +172,7 @@ export default {
 
       // Extract text from slash command options or message content
       const data    = body.data as Record<string, unknown> | undefined;
-      const options = (data?.options as Array<{ value: string }> | undefined) ?? [];
+      const options = (data?.options as { value: string }[] | undefined) ?? [];
       const text    = (options[0]?.value ?? (body.content as string | undefined) ?? "").trim();
 
       if (!text) {
@@ -228,7 +228,7 @@ export default {
       // Parse JSON or url-encoded (slash commands)
       let body: Record<string, unknown>;
       try {
-        body = JSON.parse(rawBody);
+        body = JSON.parse(rawBody) as Record<string, unknown>;
       } catch {
         body = Object.fromEntries(new URLSearchParams(rawBody));
       }
@@ -252,10 +252,10 @@ export default {
         userId,
         chatId:      channelId,
         text,
-        messageId:   String(body.trigger_id ?? event?.ts ?? ""),
-        displayName: String(body.user_name ?? ""),
+        messageId:   (body.trigger_id as string | undefined) ?? (event?.ts as string | undefined) ?? "",
+        displayName: (body.user_name as string | undefined) ?? "",
         timestamp:   Date.now(),
-        meta: { responseUrl: String(body.response_url ?? "") },
+        meta: { responseUrl: (body.response_url as string | undefined) ?? "" },
         raw: body,
       };
 
@@ -288,18 +288,18 @@ export default {
 
       if (!message) return new Response("ok");
 
-      const text = String((message.text as Record<string, unknown> | undefined)?.body ?? "").trim();
+      const text = ((message.text as Record<string, unknown> | undefined)?.body as string | undefined) ?? "";
       if (!text) return new Response("ok");
 
-      const phoneNumberId = String((value?.metadata as Record<string, unknown> | undefined)?.phone_number_id ?? "");
-      const userId        = String(message.from ?? "unknown");
+      const phoneNumberId = ((value?.metadata as Record<string, unknown> | undefined)?.phone_number_id as string | undefined) ?? "";
+      const userId        = (message.from as string | undefined) ?? "unknown";
 
       const incoming: IncomingMessage = {
         platform:  "whatsapp",
         userId,
         chatId:    userId,
         text,
-        messageId: String(message.id ?? ""),
+        messageId: (message.id as string | undefined) ?? "",
         timestamp: Date.now(),
         meta:      { phoneNumberId },
         raw:       body,
@@ -320,6 +320,7 @@ export default {
 
   // ── Cron handler ───────────────────────────────────────────────────────────
 
+  // eslint-disable-next-line @typescript-eslint/require-await
   async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(handleCron(controller.cron, env));
   },

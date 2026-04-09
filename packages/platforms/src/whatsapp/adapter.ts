@@ -16,7 +16,7 @@ interface WAValue {
   object?: string;
   messaging_product: string;
   metadata: { phone_number_id: string; display_phone_number: string };
-  contacts?: Array<{ profile: { name: string }; wa_id: string }>;
+  contacts?: { profile: { name: string }; wa_id: string }[];
   messages?: WATextMessage[];
 }
 
@@ -49,7 +49,7 @@ export class WhatsAppAdapter implements PlatformAdapter {
     const change = body.entry?.[0]?.changes?.[0];
     const value = change?.value;
     const msg = value?.messages?.[0];
-    if (!msg || msg.type !== "text") return null;
+    if (msg?.type !== "text") return null;
 
     const phoneNumberId = value.metadata?.phone_number_id;
     const displayName = value.contacts?.[0]?.profile?.name;

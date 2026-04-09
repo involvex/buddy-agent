@@ -5,6 +5,11 @@ import type { ProviderAdapter, ProviderCallOptions } from "./types.js";
 const BASE_URL = "http://api.kilo.ai/api/gateway";
 const DEFAULT_MODEL = "kilo-auto/free";
 
+interface OpenAICompatibleResponse {
+  choices?: { message?: { content?: string } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
 export class KiloProvider implements ProviderAdapter {
   readonly id = "kilo";
 
@@ -38,10 +43,8 @@ export class KiloProvider implements ProviderAdapter {
       throw new ProviderError("kilo", `HTTP ${res.status}: ${text}`);
     }
 
-    const data = (await res.json()) as {
-      choices: { message: { content: string } }[];
-      usage?: { prompt_tokens: number; completion_tokens: number };
-    };
+    const responseJson: unknown = await res.json();
+    const data = responseJson as OpenAICompatibleResponse;
 
     const content = data.choices?.[0]?.message?.content ?? "";
 

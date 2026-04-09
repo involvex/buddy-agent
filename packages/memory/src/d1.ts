@@ -181,7 +181,7 @@ export async function getRecentMessages(
     )
     .bind(conversationId, limit)
     .all<D1Message>();
-  return (results ?? []).reverse();
+  return (results).reverse();
 }
 
 // ─── User facts ───────────────────────────────────────────────────────────────
@@ -227,7 +227,7 @@ export async function getUserFacts(
     )
     .bind(userId)
     .all<D1UserFact>();
-  return results ?? [];
+  return results;
 }
 
 // ─── Usage stats ──────────────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ interface DiscordInteraction {
   member?: { user: DiscordUser };
   data?: {
     name?: string;
-    options?: Array<{ name: string; value: string }>;
+    options?: { name: string; value: string }[];
   };
   channel_id?: string;
 }

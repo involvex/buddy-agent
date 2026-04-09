@@ -23,12 +23,16 @@
     "typecheck:shared": "bun run --filter @buddy/shared typecheck",
     "typecheck:worker": "bun run --filter @buddy/worker typecheck",
     "deploy:worker": "bun run --filter @buddy/worker deploy",
-    "start:notify": "bun run --filter @buddy/telegram-notify start"
+    "start:notify": "bun run --filter @buddy/telegram-notify start",
+    "lint": "eslint packages/*/src",
+    "lint:fix": "eslint packages/*/src --fix"
   },
   "devDependencies": {
-    "@types/bun": "latest",
     "@involvex/prettier-config": "latest",
-    "prettier": "latest"
+    "@types/bun": "latest",
+    "eslint": "10.2.0",
+    "prettier": "latest",
+    "typescript-eslint": "8.58.1"
   },
   "peerDependencies": {
     "typescript": "^6.0.2"

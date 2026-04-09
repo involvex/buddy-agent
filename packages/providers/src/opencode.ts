@@ -7,6 +7,11 @@ import type { ProviderAdapter, ProviderCallOptions } from "./types.js";
 const DEFAULT_BASE_URL = "https://opencode.ai/zen/v1";
 const DEFAULT_MODEL = "minimax-2.5-free";
 
+interface OpenAICompatibleResponse {
+  choices?: { message?: { content?: string } }[];
+  usage?: { prompt_tokens?: number; completion_tokens?: number };
+}
+
 export class OpencodeProvider implements ProviderAdapter {
   readonly id = "opencode";
 
@@ -48,10 +53,8 @@ export class OpencodeProvider implements ProviderAdapter {
       throw new ProviderError("opencode", `HTTP ${res.status}: ${text}`);
     }
 
-    const data = (await res.json()) as {
-      choices: { message: { content: string } }[];
-      usage?: { prompt_tokens: number; completion_tokens: number };
-    };
+    const responseJson: unknown = await res.json();
+    const data = responseJson as OpenAICompatibleResponse;
 
     const content = data.choices?.[0]?.message?.content ?? "";
 

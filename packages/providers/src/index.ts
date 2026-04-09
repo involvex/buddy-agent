@@ -11,7 +11,7 @@ export { KiloProvider, GeminiProvider, CopilotProvider, OpencodeProvider };
 
 // ─── Routing matrix ────────────────────────────────────────────────────────
 
-type RouteEntry = { provider: ProviderId; model?: string };
+interface RouteEntry { provider: ProviderId; model?: string }
 
 const ROUTING_MATRIX: Record<TaskType, RouteEntry[]> = {
   quick:       [{ provider: "opencode" }, { provider: "gemini" }, { provider: "kilo" }],
@@ -58,7 +58,8 @@ export async function callProvider(
   if (providerOverride) {
     const idx = chain.findIndex((e) => e.provider === providerOverride);
     if (idx > 0) {
-      chain = [chain.splice(idx, 1)[0]!, ...chain];
+      const [removed] = chain.splice(idx, 1);
+      if (removed !== undefined) chain = [removed, ...chain];
     }
   }
 
