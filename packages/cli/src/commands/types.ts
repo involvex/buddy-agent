@@ -1,3 +1,4 @@
+import type {ThemeName} from '../themes.js'
 import type {CliConfig} from '../config.js'
 
 export type CliCommandScope = 'local' | 'passthrough'
@@ -13,6 +14,8 @@ export interface CliCommandContext {
 	readonly commandName: string
 	readonly rawInput: string
 	readonly config: CliConfig
+	readonly themeName: ThemeName
+	readonly setTheme: (theme: ThemeName) => void
 	addMessage: (message: CliCommandMessage) => void
 	clearMessages: () => void
 	clearScreen: () => void

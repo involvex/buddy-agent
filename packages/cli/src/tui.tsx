@@ -4,8 +4,11 @@ import {
 } from './commands/index.js'
 import {BuddyClient, type ChatMessage, type ConnectionStatus} from './client.js'
 import {type ReactElement, useCallback, useEffect, useState} from 'react'
+import {getTheme, type Theme, type ThemeName} from './themes.js'
 import {Box, Text, useApp, useInput} from 'ink'
+import {loadTheme} from './theme-config.js'
 import {type CliConfig} from './config.js'
+import {Hud} from './components/hud.js'
 import TextInput from 'ink-text-input'
 import clear from 'clear'
 
@@ -72,19 +75,6 @@ function statusDot(status: ConnectionStatus): string {
 	}
 }
 
-function statusColor(status: ConnectionStatus): string {
-	switch (status) {
-		case 'connected':
-			return 'green'
-		case 'connecting':
-			return 'yellow'
-		case 'disconnected':
-			return 'yellow'
-		case 'error':
-			return 'red'
-	}
-}
-
 interface AppProps {
 	config: CliConfig
 	commandRegistry: CommandRegistry
@@ -105,6 +95,8 @@ export function App({
 	const [status, setStatus] = useState<ConnectionStatus>('connecting')
 	const [waiting, setWaiting] = useState(false)
 	const spinnerFrame = useSpinner(waiting)
+	const [themeName, setThemeName] = useState<ThemeName>(() => loadTheme())
+	const theme = getTheme(themeName)
 	const [client] = useState(
 		() =>
 			new BuddyClient({
@@ -150,6 +142,8 @@ export function App({
 					clearScreen: () => clear(),
 					exit: handleExit,
 					getHelpText: () => commandRegistry.getHelpText(),
+					themeName,
+					setTheme: setThemeName,
 				})
 
 				if (result?.type === 'send') {
@@ -164,7 +158,7 @@ export function App({
 				)
 			}
 		},
-		[addMessage, client, commandRegistry, config, handleExit],
+		[addMessage, client, commandRegistry, config, handleExit, themeName],
 	)
 
 	useInput((_, key) => {
@@ -203,28 +197,53 @@ export function App({
 
 	const visibleMessages = messages.slice(-20)
 
+	const statusColor =
+		status === 'connected'
+			? theme.statusConnected
+			: status === 'error'
+				? theme.statusError
+				: theme.statusConnecting
+
 	return (
 		<Box flexDirection="column" width="100%">
-			<Box borderStyle="round" borderColor="cyan" paddingX={1}>
-				<Text bold color="cyan">
+			<Box
+				borderStyle="round"
+				borderColor={
+					theme.border as
+						| 'gray'
+						| 'white'
+						| 'green'
+						| 'magenta'
+						| 'yellow'
+						| 'cyan'
+						| 'blue'
+						| 'red'
+						| 'black'
+				}
+				paddingX={1}
+			>
+				<Text bold color={theme.accent}>
 					buddy-agent
 				</Text>
-				<Text> • cli:{config.userId} • </Text>
-				<Text color={statusColor(status)}>{statusDot(status)}</Text>
+				<Text color={theme.foreground}> • cli:{config.userId} • </Text>
+				<Text color={statusColor}>{statusDot(status)}</Text>
 			</Box>
 
 			<Box flexDirection="column" paddingX={2} paddingY={1} flexGrow={1}>
 				{visibleMessages.length === 0 && (
-					<Text dimColor>
+					<Text color={theme.foreground} dimColor>
 						Type a message to start chatting. Use /help for commands.
 					</Text>
 				)}
 				{visibleMessages.map(message => (
 					<Box key={message.id} flexDirection="column" marginBottom={1}>
-						<Text bold color={message.role === 'user' ? 'blue' : 'green'}>
+						<Text
+							bold
+							color={message.role === 'user' ? theme.userText : theme.buddyText}
+						>
 							[{message.role === 'user' ? 'you' : 'buddy'}]
 						</Text>
-						<Text>{message.text}</Text>
+						<Text color={theme.foreground}>{message.text}</Text>
 					</Box>
 				))}
 				{waiting && (
@@ -236,29 +255,42 @@ export function App({
 
 			{commandQuery !== null && commandSuggestions.length > 0 && (
 				<Box flexDirection="column" paddingX={2} marginBottom={1}>
-					<Text dimColor>
+					<Text color={theme.foreground} dimColor>
 						{commandQuery.length === 0
 							? 'Available commands'
 							: `Matching commands for /${commandQuery}`}
 					</Text>
 					{commandSuggestions.map(command => (
-						<Text key={command.name} dimColor>
+						<Text key={command.name} color={theme.foreground} dimColor>
 							{command.usage ?? `/${command.name}`} - {command.description}
 						</Text>
 					))}
 				</Box>
 			)}
 
+			<Hud theme={theme} />
+
 			<Box
 				borderStyle="round"
-				borderColor="gray"
+				borderColor={
+					theme.border as
+						| 'gray'
+						| 'white'
+						| 'green'
+						| 'magenta'
+						| 'yellow'
+						| 'cyan'
+						| 'blue'
+						| 'red'
+						| 'black'
+				}
 				paddingX={1}
 				alignItems="center"
 				position={'static'}
 				bottom={0}
 				width="100%"
 			>
-				<Text color="gray">&gt; </Text>
+				<Text color={theme.foreground}>&gt; </Text>
 				<TextInput
 					key={inputInstanceKey}
 					value={input}
