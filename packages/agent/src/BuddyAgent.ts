@@ -16,9 +16,15 @@ import type {
 	ProviderId,
 	TaskType,
 } from '@buddy/shared'
+import {
+	classifyTask,
+	needsWebSearch,
+	needsProductHuntSearch,
+} from './classifier.js'
 import {Agent, type Connection, type WSMessage} from 'agents'
-import {classifyTask, needsWebSearch} from './classifier.js'
+import type {ProductHuntPost} from './tools/productHunt.js'
 import type {WebSearchResult} from './tools/webSearch.js'
+import {productHuntSearch} from './tools/productHunt.js'
 import type {ContextExtras} from './context.js'
 import {webSearch} from './tools/webSearch.js'
 import {callProvider} from '@buddy/providers'
@@ -39,6 +45,10 @@ export interface Env {
 	// Web search (optional — enables /search command and auto-search)
 	TAVILY_API_KEY?: string
 	EXA_API_KEY?: string
+
+	// Product Hunt (optional — enables /ph command and auto-fetch)
+	PRODUCT_HUNT_API_KEY?: string
+	PRODUCT_HUNT_API_SECRET?: string
 
 	// Memory
 	SUPERMEMORY_API_KEY: string
@@ -444,7 +454,24 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				)
 			}
 
-			const extras: ContextExtras = {currentTime, searchResults}
+			let productHuntResults: ProductHuntPost[] = []
+			if (
+				needsProductHuntSearch(text) &&
+				this.env.PRODUCT_HUNT_API_KEY &&
+				this.env.PRODUCT_HUNT_API_SECRET
+			) {
+				productHuntResults = await productHuntSearch(
+					null,
+					this.env.PRODUCT_HUNT_API_KEY,
+					this.env.PRODUCT_HUNT_API_SECRET,
+				)
+			}
+
+			const extras: ContextExtras = {
+				currentTime,
+				searchResults,
+				productHuntResults,
+			}
 
 			// ── Build context ─────────────────────────────────────────────────────
 
@@ -575,6 +602,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 					`/quality max|normal — quality preference\n` +
 					`/budget tight|normal — cost preference\n` +
 					`/search &lt;query&gt; — live web search\n` +
+					`/ph [query] — Product Hunt top launches or search\n` +
 					`/timezone [IANA] — show or set your timezone (e.g. Europe/London)\n` +
 					`/remember &lt;text&gt; — explicitly store a fact\n` +
 					`/forget &lt;topic&gt; — delete memories about a topic\n` +
@@ -836,6 +864,42 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				msg,
 				`🔍 <b>Search:</b> <i>${query}</i>\n\n${lines.join('\n\n')}`,
 			)
+			return true
+		}
+
+		// /ph [query]
+		if (lower.startsWith('/ph')) {
+			if (!this.env.PRODUCT_HUNT_API_KEY || !this.env.PRODUCT_HUNT_API_SECRET) {
+				await this.sendReply(
+					msg,
+					'⚠️ Product Hunt API keys not configured. Set PRODUCT_HUNT_API_KEY and PRODUCT_HUNT_API_SECRET.',
+				)
+				return true
+			}
+			const query = text.slice('/ph'.length).trim() || null
+			const posts = await productHuntSearch(
+				query,
+				this.env.PRODUCT_HUNT_API_KEY,
+				this.env.PRODUCT_HUNT_API_SECRET,
+			)
+			if (!posts.length) {
+				await this.sendReply(
+					msg,
+					query
+						? `🐱 No Product Hunt results found for: <i>${query}</i>`
+						: `🐱 No Product Hunt launches found for today.`,
+				)
+				return true
+			}
+			const header = query
+				? `🐱 <b>Product Hunt:</b> <i>${query}</i>`
+				: `🐱 <b>Product Hunt — today's top launches</b>`
+			const lines = posts.map(
+				(p, i) =>
+					`${i + 1}. <b>${p.name}</b> ▲${p.votesCount}\n   ${p.tagline}\n   <a href="${p.url}">${p.url}</a>` +
+					(p.topics.length ? `\n   🏷 ${p.topics.join(', ')}` : ''),
+			)
+			await this.sendReply(msg, `${header}\n\n${lines.join('\n\n')}`)
 			return true
 		}
 

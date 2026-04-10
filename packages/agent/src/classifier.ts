@@ -122,6 +122,29 @@ export function needsWebSearch(text: string): boolean {
 	return SEARCH_TRIGGER_PATTERNS.some(re => re.test(text))
 }
 
+// ─── Product Hunt trigger patterns ──────────────────────────────────────────
+
+const PRODUCT_HUNT_TRIGGER_PATTERNS: RegExp[] = [
+	/\/ph\b/i,
+	/\bproduct\s*hunt\b/i,
+	/\bproducthunt\b/i,
+	/\btop\s+products?\b/i,
+	/\blaunches?\s+today\b/i,
+	/\blaunched\s+today\b/i,
+	/\btrending\s+startups?\b/i,
+	/\bnew\s+startups?\b/i,
+	/\bproduct\s+launc(?:h|hes)\b/i,
+	/\bwhat(?:'s|'s)?\s+trending\s+on\s+ph\b/i,
+]
+
+/**
+ * Returns true when the message text suggests the user wants Product Hunt data.
+ * Used to decide whether to run a pre-LLM Product Hunt fetch pass.
+ */
+export function needsProductHuntSearch(text: string): boolean {
+	return PRODUCT_HUNT_TRIGGER_PATTERNS.some(re => re.test(text))
+}
+
 // ─── Classifier ─────────────────────────────────────────────────────────────
 
 function countMatches(text: string, keywords: string[]): number {

@@ -1,4 +1,5 @@
 import type {ChatMessage, IncomingMessage} from '@buddy/shared'
+import type {ProductHuntPost} from './tools/productHunt.js'
 import type {WebSearchResult} from './tools/webSearch.js'
 import type {SearchResult} from '@buddy/memory'
 
@@ -12,6 +13,8 @@ export interface ContextExtras {
 	currentTime?: string
 	/** Web search results injected as [Web Search Results] section. */
 	searchResults?: WebSearchResult[]
+	/** Product Hunt posts injected as [Product Hunt Results] section. */
+	productHuntResults?: ProductHuntPost[]
 }
 
 const BASE_SYSTEM = `You are Buddy, a highly capable personal AI assistant.
@@ -52,7 +55,19 @@ export function buildContext(
 					.join('\n')
 			: ''
 
-	const systemPrompt = `${BASE_SYSTEM}${userSection}${memSection}${timeSection}${searchSection}`
+	const phSection =
+		extras?.productHuntResults && extras.productHuntResults.length > 0
+			? "\n\n[Product Hunt Results — today's top launches]\n" +
+				extras.productHuntResults
+					.map(
+						(p, i) =>
+							`${i + 1}. ${p.name} (▲${p.votesCount})\n   ${p.tagline}\n   ${p.url}` +
+							(p.topics.length ? `\n   Topics: ${p.topics.join(', ')}` : ''),
+					)
+					.join('\n')
+			: ''
+
+	const systemPrompt = `${BASE_SYSTEM}${userSection}${memSection}${timeSection}${searchSection}${phSection}`
 
 	// Keep up to last 20 messages from session history.
 	const trimmedHistory = history.slice(-20)

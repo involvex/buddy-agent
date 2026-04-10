@@ -17,7 +17,7 @@ export interface Theme {
 	hudDanger: string
 }
 
-export const themes: Record<string, Theme> = {
+export const themes = {
 	dark: {
 		name: 'dark',
 		background: '',
@@ -131,10 +131,9 @@ export const themes: Record<string, Theme> = {
 export type ThemeName = keyof typeof themes
 
 export function getTheme(name: ThemeName): Theme {
-	const theme = themes[name]
-	return theme ?? (themes.dark!)
+	return themes[name]
 }
 
 export function getAvailableThemeNames(): ThemeName[] {
-	return Object.keys(themes)
+	return Object.keys(themes) as ThemeName[]
 }
