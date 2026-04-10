@@ -6,6 +6,7 @@ export interface CliConfig {
 	workerUrl: string
 	secret: string
 	userId: string
+	commandDirectories: readonly string[]
 }
 
 function parseDotEnv(content: string): Record<string, string> {
@@ -52,6 +53,10 @@ export function loadConfig(argv: string[]): CliConfig {
 		'https://buddy-agent.involvex.workers.dev'
 	const secret = args.secret ?? process.env.CLI_SECRET ?? ''
 	const userId = args.user ?? process.env.BUDDY_CLI_USER ?? 'local'
+	const commandsDir =
+		args['commands-dir'] ??
+		process.env.BUDDY_COMMANDS_DIR ??
+		join(homedir(), '.buddy-agent', 'commands')
 
 	if (!secret) {
 		console.error(
@@ -64,7 +69,12 @@ export function loadConfig(argv: string[]): CliConfig {
 		process.exit(1)
 	}
 
-	return {workerUrl, secret, userId}
+	return {
+		workerUrl,
+		secret,
+		userId,
+		commandDirectories: [commandsDir],
+	}
 }
 
 function parseArgs(argv: string[]): Record<string, string> {

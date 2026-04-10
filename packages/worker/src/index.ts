@@ -79,6 +79,66 @@ async function verifyDiscordRequest(
 	}
 }
 
+interface DiscordCommandOption {
+	name?: string
+	value?: string | number | boolean
+	options?: DiscordCommandOption[]
+}
+
+const DISCORD_BUDDY_COMMANDS = new Set([
+	'budget',
+	'forget',
+	'help',
+	'link',
+	'memory',
+	'ping',
+	'quality',
+	'remember',
+	'remind',
+	'search',
+	'stats',
+	'timezone',
+	'use',
+])
+
+function collectDiscordCommandArgs(
+	options: DiscordCommandOption[] | undefined,
+): string[] {
+	if (!options) return []
+
+	const parts: string[] = []
+	for (const option of options) {
+		if (option.value !== undefined) {
+			parts.push(String(option.value))
+			continue
+		}
+
+		if (option.name && option.options?.length) {
+			parts.push(option.name)
+		}
+		parts.push(...collectDiscordCommandArgs(option.options))
+	}
+
+	return parts.map(part => part.trim()).filter(Boolean)
+}
+
+function buildDiscordIncomingText(body: Record<string, unknown>): string {
+	const data = body.data as
+		| {name?: string; options?: DiscordCommandOption[]}
+		| undefined
+	const commandName = typeof data?.name === 'string' ? data.name.trim() : ''
+	if (!commandName) {
+		return String((body.content as string | undefined) ?? '').trim()
+	}
+
+	const args = collectDiscordCommandArgs(data?.options)
+	if (DISCORD_BUDDY_COMMANDS.has(commandName.toLowerCase())) {
+		return `/${commandName}${args.length > 0 ? ` ${args.join(' ')}` : ''}`
+	}
+
+	return args.join(' ').trim()
+}
+
 // ─── Slack helpers ───────────────────────────────────────────────────────────
 
 async function verifySlackRequest(
@@ -229,14 +289,7 @@ export default {
 				})
 			}
 
-			// Extract text from slash command options or message content
-			const data = body.data as Record<string, unknown> | undefined
-			const options = (data?.options as {value: string}[] | undefined) ?? []
-			const text = (
-				options[0]?.value ??
-				(body.content as string | undefined) ??
-				''
-			).trim()
+			const text = buildDiscordIncomingText(body)
 
 			if (!text) {
 				return new Response(

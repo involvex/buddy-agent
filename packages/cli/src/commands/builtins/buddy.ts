@@ -1,0 +1,128 @@
+import type {CliCommand} from '../types.js'
+
+const BUDDY_HEALTHCHECK_URL = 'https://buddy-agent.involvex.workers.dev/health'
+
+function toErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error)
+}
+
+export const buddyCommands: CliCommand[] = [
+	{
+		name: 'use',
+		description: 'Switch AI provider (kilo, gemini, copilot, opencode)',
+		scope: 'passthrough',
+		usage: '/use <provider>',
+	},
+	{
+		name: 'quality',
+		description: 'Set quality preference (max or normal)',
+		scope: 'passthrough',
+		usage: '/quality max|normal',
+	},
+	{
+		name: 'budget',
+		description: 'Set cost preference (tight or normal)',
+		scope: 'passthrough',
+		usage: '/budget tight|normal',
+	},
+	{
+		name: 'memory',
+		description: 'Show remembered facts',
+		scope: 'passthrough',
+		usage: '/memory',
+	},
+	{
+		name: 'remember',
+		description: 'Store a fact in memory',
+		scope: 'passthrough',
+		usage: '/remember <fact>',
+	},
+	{
+		name: 'forget',
+		description: 'Forget a topic or clear all memories',
+		scope: 'passthrough',
+		usage: '/forget <topic|all>',
+	},
+	{
+		name: 'stats',
+		description: 'Show usage statistics',
+		scope: 'passthrough',
+		usage: '/stats',
+	},
+	{
+		name: 'remind',
+		description: 'Set a reminder',
+		scope: 'passthrough',
+		usage: '/remind <when> <message>',
+	},
+	{
+		name: 'search',
+		description: 'Run a live web search',
+		scope: 'passthrough',
+		usage: '/search <query>',
+	},
+	{
+		name: 'timezone',
+		description: 'Show or set your timezone',
+		scope: 'passthrough',
+		usage: '/timezone [IANA zone]',
+	},
+	{
+		name: 'link',
+		description: 'Link another platform identity',
+		scope: 'passthrough',
+		usage: '/link <platform>:<userId>',
+	},
+	{
+		name: 'ping',
+		description: 'Check connectivity to buddy-agent.involvex.workers.dev',
+		scope: 'local',
+		usage: '/ping',
+		async execute({args, addMessage}) {
+			if (args) {
+				addMessage({
+					role: 'buddy',
+					text: 'Usage: /ping',
+				})
+				return
+			}
+
+			const startedAt = Date.now()
+
+			try {
+				const response = await fetch(BUDDY_HEALTHCHECK_URL, {
+					headers: {Accept: 'application/json'},
+					signal: AbortSignal.timeout(5000),
+				})
+				const elapsedMs = Date.now() - startedAt
+				if (!response.ok) {
+					addMessage({
+						role: 'buddy',
+						text: `Connectivity check failed with HTTP ${response.status} after ${elapsedMs}ms.`,
+					})
+					return
+				}
+
+				let serverTime = ''
+
+				const payload = await response.json()
+				if (typeof payload === 'object' && payload !== null) {
+					const ts = 'ts' in payload ? payload.ts : undefined
+					if (typeof ts === 'number') {
+						serverTime = ` Server time: ${new Date(ts).toLocaleString()}.`
+					}
+				}
+
+				addMessage({
+					role: 'buddy',
+					text: `Connectivity OK in ${elapsedMs}ms.${serverTime}`,
+				})
+			} catch (error) {
+				addMessage({
+					role: 'buddy',
+					text: `Connectivity check failed: ${toErrorMessage(error)}`,
+				})
+			}
+		},
+	},
+]

@@ -22,6 +22,7 @@ import type {WebSearchResult} from './tools/webSearch.js'
 import type {ContextExtras} from './context.js'
 import {webSearch} from './tools/webSearch.js'
 import {callProvider} from '@buddy/providers'
+import {execSync} from 'node:child_process'
 import {buildContext} from './context.js'
 import {logger} from '@buddy/shared'
 
@@ -582,7 +583,16 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 					`/remind &lt;text&gt; tomorrow at &lt;HH:MM&gt;\n` +
 					`/stats — usage stats\n` +
 					`/memory — list recent stored facts\n` +
-					`/link &lt;platform&gt;:&lt;userId&gt; — link another platform to share memory`,
+					`/link &lt;platform&gt;:&lt;userId&gt; — link another platform to share memory\n` +
+					`/ping — send a Ping to buddy-agent.involvex.workers.dev to check connectivity`,
+			)
+			return true
+		}
+		const ping = execSync('ping buddy-agent.involvex.workers.dev')
+		if (lower.startsWith('/ping')) {
+			await this.sendReply(
+				msg,
+				`🏓 Buddy is online and ready. ${ping.toString()}`,
 			)
 			return true
 		}

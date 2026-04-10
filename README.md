@@ -35,6 +35,7 @@ bun run format
 
 | Command                                         | Description                       |
 | ----------------------------------------------- | --------------------------------- |
+| `bun run start:cli`                             | Start the Buddy CLI               |
 | `bun run typecheck`                             | Run type checking on all packages |
 | `bun run format`                                | Format code with Prettier         |
 | `bun run --filter @buddy/worker dev`            | Start development server          |
@@ -47,6 +48,7 @@ bun run format
 
 ```
 packages/
+├── cli/             # Terminal UI client with local slash commands
 ├── agent/           # BuddyAgent Durable Object (Agents SDK)
 ├── worker/          # Cloudflare Worker entry point
 ├── memory/          # Memory storage (KV + D1 + Supermemory)
@@ -70,6 +72,43 @@ The following environment variables and bindings are required:
 ```bash
 # Start the worker in development mode
 bun run --filter @buddy/worker dev
+```
+
+## CLI custom commands
+
+Buddy CLI loads built-in commands from `packages\cli\src\commands\` and can load extra local
+slash commands from `%USERPROFILE%\.buddy-agent\commands` by default.
+
+You can override the custom command directory with `BUDDY_COMMANDS_DIR` or
+`buddy-agent --commands-dir <path>`.
+
+Each command module can export `command`, `commands`, or a default export containing one command
+or an array of commands.
+
+```js
+export default {
+	name: 'hello',
+	description: 'Show a local greeting',
+	scope: 'local',
+	async execute({args, addMessage}) {
+		addMessage({
+			role: 'buddy',
+			text: `Hello ${args || 'there'}!`,
+		})
+	},
+}
+```
+
+Local commands handle their own UI behavior. Slash commands that are not handled locally are still
+forwarded to Buddy.
+
+## Discord slash commands
+
+If you change the registered Discord command list, re-register the application commands before
+testing:
+
+```bash
+DISCORD_APP_ID=<id> DISCORD_BOT_TOKEN=<token> bun run packages/worker/scripts/register-discord-commands.ts
 ```
 
 ## License

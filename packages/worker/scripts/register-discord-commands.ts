@@ -134,6 +134,30 @@ const commands: Command[] = [
 		description: 'View your AI usage statistics per provider',
 	},
 	{
+		name: 'search',
+		description: 'Run a live web search from Discord',
+		options: [
+			{
+				name: 'query',
+				description: 'Search query',
+				type: STRING,
+				required: true,
+			},
+		],
+	},
+	{
+		name: 'timezone',
+		description: 'Show or set your timezone',
+		options: [
+			{
+				name: 'zone',
+				description: 'Optional IANA timezone like Europe/London',
+				type: STRING,
+				required: false,
+			},
+		],
+	},
+	{
 		name: 'budget',
 		description: 'Set cost preference — tight (cheap models) or normal',
 		options: [

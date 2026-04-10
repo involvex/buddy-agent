@@ -1,0 +1,12 @@
+import type {CliCommand} from '../types.js'
+import {buddyCommands} from './buddy.js'
+import {clearCommand} from './clear.js'
+import {helpCommand} from './help.js'
+import {exitCommand} from './exit.js'
+
+export const builtinCommands: CliCommand[] = [
+	helpCommand,
+	clearCommand,
+	exitCommand,
+	...buddyCommands,
+]

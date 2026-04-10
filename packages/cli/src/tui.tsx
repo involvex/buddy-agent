@@ -1,5 +1,9 @@
+import {
+	type CommandRegistry,
+	type RegisteredCliCommand,
+} from './commands/index.js'
 import {BuddyClient, type ChatMessage, type ConnectionStatus} from './client.js'
-import React, {useState, useEffect, useCallback} from 'react'
+import {type ReactElement, useCallback, useEffect, useState} from 'react'
 import {Box, Text, useApp, useInput} from 'ink'
 import {type CliConfig} from './config.js'
 import TextInput from 'ink-text-input'
@@ -9,33 +13,51 @@ const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', 
 
 function useSpinner(active: boolean): string {
 	const [frame, setFrame] = useState(0)
+
 	useEffect(() => {
 		if (!active) return
+
 		const id = setInterval(
-			() => setFrame(f => (f + 1) % SPINNER_FRAMES.length),
+			() =>
+				setFrame(currentFrame => (currentFrame + 1) % SPINNER_FRAMES.length),
 			80,
 		)
 		return () => clearInterval(id)
 	}, [active])
+
 	return SPINNER_FRAMES[frame] ?? '⠋'
 }
 
-const LOCAL_COMMANDS = new Set(['/help', '/exit', '/quit', '/clear'])
+function createMessage(role: ChatMessage['role'], text: string): ChatMessage {
+	return {
+		id: crypto.randomUUID(),
+		role,
+		text,
+		timestamp: Date.now(),
+	}
+}
 
-const HELP_TEXT = `
-Available local commands:
-  /help      Show this help
-  /clear     Clear message history
-  /exit      Disconnect and exit
+function getCommandArgs(text: string): string {
+	const trimmed = text.trim()
+	const firstSpace = trimmed.indexOf(' ')
+	if (firstSpace === -1) return ''
 
-Slash commands passed to Buddy:
-  /use <provider>   Switch AI provider (kilo, gemini, copilot, opencode)
-  /memory           Show remembered facts
-  /remember <fact>  Remember something
-  /forget <fact>    Forget a fact
-  /stats            Show usage stats
-  /remind <when> <msg>  Set a reminder
-`.trim()
+	return trimmed.slice(firstSpace + 1).trim()
+}
+
+function toErrorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error)
+}
+
+function getAutocompleteQuery(input: string): string | null {
+	const trimmedInput = input.trimStart()
+	if (!trimmedInput.startsWith('/')) return null
+
+	const commandText = trimmedInput.slice(1)
+	if (commandText.includes(' ')) return null
+
+	return commandText
+}
 
 function statusDot(status: ConnectionStatus): string {
 	switch (status) {
@@ -65,12 +87,21 @@ function statusColor(status: ConnectionStatus): string {
 
 interface AppProps {
 	config: CliConfig
+	commandRegistry: CommandRegistry
+	startupWarnings?: string[]
 }
 
-export function App({config}: AppProps): React.ReactElement {
+export function App({
+	config,
+	commandRegistry,
+	startupWarnings = [],
+}: AppProps): ReactElement {
 	const {exit} = useApp()
-	const [messages, setMessages] = useState<ChatMessage[]>([])
+	const [messages, setMessages] = useState<ChatMessage[]>(() =>
+		startupWarnings.map(warning => createMessage('buddy', warning)),
+	)
 	const [input, setInput] = useState('')
+	const [inputInstanceKey, setInputInstanceKey] = useState(0)
 	const [status, setStatus] = useState<ConnectionStatus>('connecting')
 	const [waiting, setWaiting] = useState(false)
 	const spinnerFrame = useSpinner(waiting)
@@ -80,11 +111,11 @@ export function App({config}: AppProps): React.ReactElement {
 				workerUrl: config.workerUrl,
 				userId: config.userId,
 				secret: config.secret,
-				onMessage: msg => {
-					setMessages(prev => [...prev, msg])
+				onMessage: message => {
+					setMessages(prev => [...prev, message])
 					setWaiting(false)
 				},
-				onStatus: s => setStatus(s),
+				onStatus: nextStatus => setStatus(nextStatus),
 			}),
 	)
 
@@ -93,20 +124,61 @@ export function App({config}: AppProps): React.ReactElement {
 		return () => client.disconnect()
 	}, [client])
 
-	useInput((_, key) => {
-		if (input == '/') {
-			clear()
+	const addMessage = useCallback((role: ChatMessage['role'], text: string) => {
+		setMessages(prev => [...prev, createMessage(role, text)])
+	}, [])
 
-			messages.push({
-				id: crypto.randomUUID(),
-				role: 'buddy',
-				text: HELP_TEXT,
-				timestamp: Date.now(),
-			})
+	const handleExit = useCallback(() => {
+		client.disconnect()
+		exit()
+	}, [client, exit])
+
+	const commandQuery = getAutocompleteQuery(input)
+	const commandSuggestions =
+		commandQuery === null ? [] : commandRegistry.matchPrefix(commandQuery)
+
+	const runLocalCommand = useCallback(
+		async (command: RegisteredCliCommand, text: string) => {
+			try {
+				const result = await command.execute?.({
+					args: getCommandArgs(text),
+					commandName: command.name,
+					rawInput: text,
+					config,
+					addMessage: message => addMessage(message.role, message.text),
+					clearMessages: () => setMessages([]),
+					clearScreen: () => clear(),
+					exit: handleExit,
+					getHelpText: () => commandRegistry.getHelpText(),
+				})
+
+				if (result?.type === 'send') {
+					addMessage('user', text)
+					setWaiting(true)
+					client.send(result.text)
+				}
+			} catch (error) {
+				addMessage(
+					'buddy',
+					`Command /${command.name} failed: ${toErrorMessage(error)}`,
+				)
+			}
+		},
+		[addMessage, client, commandRegistry, config, handleExit],
+	)
+
+	useInput((_, key) => {
+		if (key.tab && commandQuery !== null) {
+			const completion = commandRegistry.completePrefix(commandQuery)
+			if (completion) {
+				setInput(completion)
+				setInputInstanceKey(currentKey => currentKey + 1)
+				return
+			}
+			return
 		}
 		if (key.ctrl && key.escape) {
-			client.disconnect()
-			exit()
+			handleExit()
 		}
 	})
 
@@ -116,49 +188,23 @@ export function App({config}: AppProps): React.ReactElement {
 			setInput('')
 			if (!text) return
 
-			if (text === '/exit' || text === '/quit') {
-				client.disconnect()
-				exit()
+			const command = commandRegistry.resolve(text)
+			if (command?.scope === 'local') {
+				void runLocalCommand(command, text)
 				return
 			}
 
-			if (text === '/clear') {
-				clear()
-				setMessages([])
-				return
-			}
-
-			if (text === '/help') {
-				setMessages(prev => [
-					...prev,
-					{
-						id: crypto.randomUUID(),
-						role: 'buddy',
-						text: HELP_TEXT,
-						timestamp: Date.now(),
-					},
-				])
-				return
-			}
-
-			setMessages(prev => [
-				...prev,
-				{id: crypto.randomUUID(), role: 'user', text, timestamp: Date.now()},
-			])
-
-			if (!LOCAL_COMMANDS.has(text)) {
-				setWaiting(true)
-				client.send(text)
-			}
+			addMessage('user', text)
+			setWaiting(true)
+			client.send(text)
 		},
-		[client, exit],
+		[addMessage, client, commandRegistry, runLocalCommand],
 	)
 
 	const visibleMessages = messages.slice(-20)
 
 	return (
 		<Box flexDirection="column" width="100%">
-			{/* Header */}
 			<Box borderStyle="round" borderColor="cyan" paddingX={1}>
 				<Text bold color="cyan">
 					buddy-agent
@@ -167,19 +213,18 @@ export function App({config}: AppProps): React.ReactElement {
 				<Text color={statusColor(status)}>{statusDot(status)}</Text>
 			</Box>
 
-			{/* Message area */}
 			<Box flexDirection="column" paddingX={2} paddingY={1} flexGrow={1}>
 				{visibleMessages.length === 0 && (
 					<Text dimColor>
 						Type a message to start chatting. Use /help for commands.
 					</Text>
 				)}
-				{visibleMessages.map((msg, i) => (
-					<Box key={msg.id} flexDirection="column" marginBottom={1}>
-						<Text bold color={msg.role === 'user' ? 'blue' : 'green'}>
-							[{msg.role === 'user' ? 'you' : 'buddy'}]
+				{visibleMessages.map(message => (
+					<Box key={message.id} flexDirection="column" marginBottom={1}>
+						<Text bold color={message.role === 'user' ? 'blue' : 'green'}>
+							[{message.role === 'user' ? 'you' : 'buddy'}]
 						</Text>
-						<Text>{msg.text}</Text>
+						<Text>{message.text}</Text>
 					</Box>
 				))}
 				{waiting && (
@@ -189,10 +234,33 @@ export function App({config}: AppProps): React.ReactElement {
 				)}
 			</Box>
 
-			{/* Input */}
-			<Box borderStyle="round" borderColor="gray" paddingX={1}>
+			{commandQuery !== null && commandSuggestions.length > 0 && (
+				<Box flexDirection="column" paddingX={2} marginBottom={1}>
+					<Text dimColor>
+						{commandQuery.length === 0
+							? 'Available commands'
+							: `Matching commands for /${commandQuery}`}
+					</Text>
+					{commandSuggestions.map(command => (
+						<Text key={command.name} dimColor>
+							{command.usage ?? `/${command.name}`} - {command.description}
+						</Text>
+					))}
+				</Box>
+			)}
+
+			<Box
+				borderStyle="round"
+				borderColor="gray"
+				paddingX={1}
+				alignItems="center"
+				position={'static'}
+				bottom={0}
+				width="100%"
+			>
 				<Text color="gray">&gt; </Text>
 				<TextInput
+					key={inputInstanceKey}
 					value={input}
 					onChange={setInput}
 					onSubmit={handleSubmit}
