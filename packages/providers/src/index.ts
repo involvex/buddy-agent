@@ -21,7 +21,7 @@ interface RouteEntry {
 	model?: string
 }
 
-const ROUTING_MATRIX: Record<TaskType, RouteEntry[]> = {
+const DEFAULT_ROUTING: Record<TaskType, RouteEntry[]> = {
 	quick: [{provider: 'opencode'}, {provider: 'gemini'}, {provider: 'kilo'}],
 	code: [
 		{provider: 'kilo'},
@@ -50,6 +50,68 @@ const ROUTING_MATRIX: Record<TaskType, RouteEntry[]> = {
 	],
 	factual: [{provider: 'gemini'}, {provider: 'opencode'}, {provider: 'kilo'}],
 }
+
+function parseRoutingEnvVar(taskType: TaskType): RouteEntry[] | null {
+	const envKey = `BUDDY_ROUTING_${taskType.toUpperCase().replace(/-/g, '_')}`
+	const value = process.env[envKey]
+	if (!value) return null
+
+	const providers = value.split(',').map(p => p.trim().toLowerCase())
+	const entries: RouteEntry[] = []
+
+	for (const p of providers) {
+		if (p === 'kilo') entries.push({provider: 'kilo'})
+		else if (p === 'gemini') entries.push({provider: 'gemini'})
+		else if (p === 'opencode') entries.push({provider: 'opencode'})
+		else if (p.startsWith('copilot')) {
+			const model = p.replace('copilot:', '').trim() || 'gpt-4o'
+			entries.push({provider: 'copilot', model})
+		}
+	}
+
+	return entries.length > 0 ? entries : null
+}
+
+function buildRoutingMatrix(): Record<TaskType, RouteEntry[]> {
+	const matrix: Record<TaskType, RouteEntry[]> = {} as Record<
+		TaskType,
+		RouteEntry[]
+	>
+	const taskTypes: TaskType[] = [
+		'quick',
+		'code',
+		'dev-complex',
+		'analysis',
+		'writing',
+		'creative',
+		'factual',
+	]
+
+	for (const task of taskTypes) {
+		matrix[task] = parseRoutingEnvVar(task) ?? DEFAULT_ROUTING[task]
+	}
+
+	const defaultProvider = process.env.BUDDY_DEFAULT_PROVIDER as
+		| ProviderId
+		| undefined
+	if (
+		defaultProvider &&
+		['kilo', 'gemini', 'copilot', 'opencode'].includes(defaultProvider)
+	) {
+		for (const task of taskTypes) {
+			const existing = matrix[task]
+			const idx = existing.findIndex(e => e.provider === defaultProvider)
+			if (idx > 0) {
+				const [removed] = existing.splice(idx, 1)
+				if (removed) matrix[task] = [removed, ...existing]
+			}
+		}
+	}
+
+	return matrix
+}
+
+const ROUTING_MATRIX = buildRoutingMatrix()
 
 // ─── Provider registry ─────────────────────────────────────────────────────
 

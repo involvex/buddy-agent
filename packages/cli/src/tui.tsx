@@ -1,8 +1,14 @@
 import {
+	BuddyClient,
+	type ChatMessage,
+	type ConnectionStatus,
+	type TelegramSyncStatus,
+	type TelegramMessage,
+} from './client.js'
+import {
 	type CommandRegistry,
 	type RegisteredCliCommand,
 } from './commands/index.js'
-import {BuddyClient, type ChatMessage, type ConnectionStatus} from './client.js'
 import {type ReactElement, useCallback, useEffect, useState} from 'react'
 import {getTheme, type Theme, type ThemeName} from './themes.js'
 import {Box, Text, useApp, useInput} from 'ink'
@@ -37,6 +43,24 @@ function createMessage(role: ChatMessage['role'], text: string): ChatMessage {
 		role,
 		text,
 		timestamp: Date.now(),
+		source: 'websocket',
+	}
+}
+
+function createTelegramMessage(
+	role: ChatMessage['role'],
+	text: string,
+	telegramMsg: TelegramMessage,
+	pending = false,
+): ChatMessage {
+	return {
+		id: String(telegramMsg.message_id),
+		role,
+		text,
+		timestamp: telegramMsg.date * 1000,
+		source: 'telegram',
+		telegramMessageId: telegramMsg.message_id,
+		pending,
 	}
 }
 
@@ -75,6 +99,17 @@ function statusDot(status: ConnectionStatus): string {
 	}
 }
 
+function telegramSyncDot(status: TelegramSyncStatus): string {
+	switch (status) {
+		case 'syncing':
+			return '● TG syncing'
+		case 'idle':
+			return '○ TG idle'
+		case 'error':
+			return '✕ TG error'
+	}
+}
+
 interface AppProps {
 	config: CliConfig
 	commandRegistry: CommandRegistry
@@ -92,7 +127,11 @@ export function App({
 	)
 	const [input, setInput] = useState('')
 	const [inputInstanceKey, setInputInstanceKey] = useState(0)
+	const [inputHistory, setInputHistory] = useState<string[]>([])
+	const [historyIndex, setHistoryIndex] = useState(-1)
 	const [status, setStatus] = useState<ConnectionStatus>('connecting')
+	const [telegramStatus, setTelegramStatus] =
+		useState<TelegramSyncStatus>('idle')
 	const [waiting, setWaiting] = useState(false)
 	const spinnerFrame = useSpinner(waiting)
 	const [themeName, setThemeName] = useState<ThemeName>(() => loadTheme())
@@ -114,6 +153,35 @@ export function App({
 	useEffect(() => {
 		client.connect()
 		return () => client.disconnect()
+	}, [client])
+
+	useEffect(() => {
+		const chatId = process.env.TELEGRAM_CHAT_ID
+		if (!chatId || !process.env.TELEGRAM_BOT_TOKEN) {
+			return
+		}
+
+		client.initTelegramSync(
+			chatId,
+			telegramMsg => {
+				setMessages(prev => {
+					const existing = prev.find(
+						m => m.telegramMessageId === telegramMsg.message_id,
+					)
+					if (existing) return prev
+
+					return [
+						...prev,
+						createTelegramMessage('user', telegramMsg.text ?? '', telegramMsg),
+					]
+				})
+			},
+			setTelegramStatus,
+		)
+
+		return () => {
+			client.stopTelegramSync()
+		}
 	}, [client])
 
 	const addMessage = useCallback((role: ChatMessage['role'], text: string) => {
@@ -161,7 +229,7 @@ export function App({
 		[addMessage, client, commandRegistry, config, handleExit, themeName],
 	)
 
-	useInput((_, key) => {
+	useInput((input, key) => {
 		if (key.tab && commandQuery !== null) {
 			const completion = commandRegistry.completePrefix(commandQuery)
 			if (completion) {
@@ -173,14 +241,36 @@ export function App({
 		}
 		if (key.ctrl && key.escape) {
 			handleExit()
+			return
+		}
+		if (key.upArrow) {
+			if (historyIndex < inputHistory.length - 1) {
+				const newIndex = historyIndex + 1
+				setHistoryIndex(newIndex)
+				setInput(inputHistory[newIndex] ?? '')
+			}
+			return
+		}
+		if (key.downArrow) {
+			if (historyIndex > -1) {
+				const newIndex = historyIndex - 1
+				setHistoryIndex(newIndex)
+				setInput(newIndex === -1 ? '' : (inputHistory[newIndex] ?? ''))
+			}
+			return
 		}
 	})
 
 	const handleSubmit = useCallback(
-		(value: string) => {
+		async (value: string) => {
 			const text = value.trim()
 			setInput('')
+			setHistoryIndex(-1)
 			if (!text) return
+
+			if (text.trim()) {
+				setInputHistory(prev => [text, ...prev.slice(0, 49)])
+			}
 
 			const command = commandRegistry.resolve(text)
 			if (command?.scope === 'local') {
@@ -227,6 +317,18 @@ export function App({
 				</Text>
 				<Text color={theme.foreground}> • cli:{config.userId} • </Text>
 				<Text color={statusColor}>{statusDot(status)}</Text>
+				<Text color={theme.foreground}> </Text>
+				<Text
+					color={
+						telegramStatus === 'syncing'
+							? 'green'
+							: telegramStatus === 'error'
+								? 'red'
+								: 'gray'
+					}
+				>
+					{telegramSyncDot(telegramStatus)}
+				</Text>
 			</Box>
 
 			<Box flexDirection="column" paddingX={2} paddingY={1} flexGrow={1}>
@@ -241,7 +343,9 @@ export function App({
 							bold
 							color={message.role === 'user' ? theme.userText : theme.buddyText}
 						>
-							[{message.role === 'user' ? 'you' : 'buddy'}]
+							[{message.role === 'user' ? 'you' : 'buddy'}
+							{message.source === 'telegram' ? ' TG' : ''}
+							{message.pending ? ' sending...' : ''}]
 						</Text>
 						<Text color={theme.foreground}>{message.text}</Text>
 					</Box>
