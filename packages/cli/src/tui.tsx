@@ -145,6 +145,9 @@ export function App({
 				onMessage: message => {
 					setMessages(prev => [...prev, message])
 					setWaiting(false)
+					if (message.role === 'buddy') {
+						client.sendReplyToTelegram(message.text).catch(() => {})
+					}
 				},
 				onStatus: nextStatus => setStatus(nextStatus),
 			}),

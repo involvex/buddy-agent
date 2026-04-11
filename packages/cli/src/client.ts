@@ -337,6 +337,12 @@ export class BuddyClient {
 		}
 	}
 
+	async sendReplyToTelegram(text: string): Promise<void> {
+		const chatId = process.env.TELEGRAM_CHAT_ID
+		if (!chatId) return
+		await this.sendTelegramMessage(chatId, text)
+	}
+
 	disconnect(): void {
 		this.closed = true
 		if (this.reconnectTimer) {
