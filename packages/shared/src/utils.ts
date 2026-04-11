@@ -22,6 +22,30 @@ export function truncateToTokens(text: string, maxTokens: number): string {
 	return text.slice(0, maxChars) + '…'
 }
 
+/**
+ * Strip HTML tags not supported by the Telegram Bot API.
+ * Telegram only allows: b, i, u, s, code, pre, a, tg-spoiler, blockquote.
+ * Any other tag causes a 400 parse error.
+ */
+const TELEGRAM_SAFE_TAGS = new Set([
+	'b',
+	'i',
+	'u',
+	's',
+	'code',
+	'pre',
+	'a',
+	'tg-spoiler',
+	'blockquote',
+])
+export function sanitizeTelegramHtml(text: string): string {
+	return text.replace(
+		/<\/?([a-zA-Z][a-zA-Z0-9-]*)[^>]*>/g,
+		(match, tag: string) =>
+			TELEGRAM_SAFE_TAGS.has(tag.toLowerCase()) ? match : '',
+	)
+}
+
 /** Sanitise user input — strip control characters, limit length. */
 export function sanitiseInput(text: string, maxLen = 8000): string {
 	return text

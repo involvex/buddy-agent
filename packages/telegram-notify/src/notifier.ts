@@ -346,6 +346,26 @@ function isExpired(
 
 const TELEGRAM_API = `https://api.telegram.org/bot${config.telegram.bot_token}`
 
+// Strip HTML tags unsupported by Telegram's parse_mode:'HTML'.
+const TELEGRAM_SAFE_TAGS = new Set([
+	'b',
+	'i',
+	'u',
+	's',
+	'code',
+	'pre',
+	'a',
+	'tg-spoiler',
+	'blockquote',
+])
+function sanitizeTelegramHtml(text: string): string {
+	return text.replace(
+		/<\/?([a-zA-Z][a-zA-Z0-9-]*)[^>]*>/g,
+		(match, tag: string) =>
+			TELEGRAM_SAFE_TAGS.has(tag.toLowerCase()) ? match : '',
+	)
+}
+
 async function tgPost(
 	method: string,
 	body: Record<string, unknown>,
@@ -369,7 +389,7 @@ async function sendMessage(
 ): Promise<{message_id: number}> {
 	const body: Record<string, unknown> = {
 		chat_id: chatId,
-		text,
+		text: sanitizeTelegramHtml(text),
 		parse_mode: 'HTML',
 	}
 	if (replyMarkup) body.reply_markup = replyMarkup
@@ -384,7 +404,7 @@ async function editMessageText(
 	await tgPost('editMessageText', {
 		chat_id: chatId,
 		message_id: messageId,
-		text,
+		text: sanitizeTelegramHtml(text),
 		parse_mode: 'HTML',
 	})
 }

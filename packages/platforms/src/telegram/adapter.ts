@@ -1,6 +1,6 @@
 import type {IncomingMessage, ProviderResponse} from '@buddy/shared'
+import {logger, sanitizeTelegramHtml} from '@buddy/shared'
 import type {PlatformAdapter} from '../types.js'
-import {logger} from '@buddy/shared'
 
 // ─── Telegram update shape (minimal) ───────────────────────────────────────
 
@@ -55,25 +55,29 @@ export class TelegramAdapter implements PlatformAdapter {
 		msg: IncomingMessage,
 		response: ProviderResponse | string,
 	): Promise<void> {
-		const text = typeof response === 'string' ? response : response.content
-		const payload = {
-			chat_id: msg.chatId,
-			text,
-			parse_mode: 'HTML',
-		}
+		const raw = typeof response === 'string' ? response : response.content
+		const safe = sanitizeTelegramHtml(raw)
 
-		const res = await fetch(
-			`https://api.telegram.org/bot${this.botToken}/sendMessage`,
-			{
-				method: 'POST',
-				headers: {'Content-Type': 'application/json'},
-				body: JSON.stringify(payload),
-			},
-		)
+		// Telegram enforces a 4096-char limit per message.
+		for (let i = 0; i < safe.length; i += 4096) {
+			const chunk = safe.slice(i, i + 4096)
+			const res = await fetch(
+				`https://api.telegram.org/bot${this.botToken}/sendMessage`,
+				{
+					method: 'POST',
+					headers: {'Content-Type': 'application/json'},
+					body: JSON.stringify({
+						chat_id: msg.chatId,
+						text: chunk,
+						parse_mode: 'HTML',
+					}),
+				},
+			)
 
-		if (!res.ok) {
-			const err = await res.text().catch(() => res.statusText)
-			logger.error('Telegram sendMessage failed', {status: res.status, err})
+			if (!res.ok) {
+				const err = await res.text().catch(() => res.statusText)
+				logger.error('Telegram sendMessage failed', {status: res.status, err})
+			}
 		}
 	}
 }

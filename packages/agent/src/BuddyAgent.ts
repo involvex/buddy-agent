@@ -23,14 +23,13 @@ import {
 } from './classifier.js'
 import {Agent, type Connection, type WSMessage} from 'agents'
 import type {ProductHuntPost} from './tools/productHunt.js'
+import {logger, sanitizeTelegramHtml} from '@buddy/shared'
 import type {WebSearchResult} from './tools/webSearch.js'
 import {productHuntSearch} from './tools/productHunt.js'
 import type {ContextExtras} from './context.js'
 import {webSearch} from './tools/webSearch.js'
 import {callProvider} from '@buddy/providers'
-import {execSync} from 'node:child_process'
 import {buildContext} from './context.js'
-import {logger} from '@buddy/shared'
 
 // ─── Env binding types ────────────────────────────────────────────────────────
 
@@ -96,10 +95,12 @@ async function sendTelegram(
 	chatId: string,
 	text: string,
 ): Promise<void> {
+	// Strip tags not supported by Telegram to avoid 400 parse errors.
+	const safe = sanitizeTelegramHtml(text)
 	// Telegram allows up to 4096 chars; split if needed.
 	const chunks: string[] = []
-	for (let i = 0; i < text.length; i += 4096) {
-		chunks.push(text.slice(i, i + 4096))
+	for (let i = 0; i < safe.length; i += 4096) {
+		chunks.push(safe.slice(i, i + 4096))
 	}
 
 	for (const chunk of chunks) {
@@ -616,12 +617,18 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			)
 			return true
 		}
-		const ping = execSync('ping buddy-agent.involvex.workers.dev')
 		if (lower.startsWith('/ping')) {
-			await this.sendReply(
-				msg,
-				`🏓 Buddy is online and ready. ${ping.toString()}`,
-			)
+			let latencyNote = ''
+			try {
+				const start = Date.now()
+				const pong = await fetch('https://buddy-agent.involvex.workers.dev/', {
+					signal: AbortSignal.timeout(5000),
+				})
+				latencyNote = ` (${Date.now() - start}ms, HTTP ${pong.status})`
+			} catch {
+				latencyNote = ' (unreachable)'
+			}
+			await this.sendReply(msg, `🏓 Buddy is online and ready.${latencyNote}`)
 			return true
 		}
 
