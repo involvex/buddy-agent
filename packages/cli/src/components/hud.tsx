@@ -41,17 +41,29 @@ function MetricsSection({
 	const color = theme[colorKey]
 
 	return (
-		<Box flexDirection="column" marginRight={2}>
-			<Text color={theme.hudText} dimColor>
+		<Box
+			flexDirection="column"
+			marginRight={2}
+		>
+			<Text
+				color={theme.hudText}
+				dimColor
+			>
 				{label}
 			</Text>
 			<Box>
-				<Text color={color} bold>
+				<Text
+					color={color}
+					bold
+				>
 					{value}
 				</Text>
 			</Box>
 			{showBar && bar !== null && (
-				<Text color={color} dimColor>
+				<Text
+					color={color}
+					dimColor
+				>
 					[{bar}]
 				</Text>
 			)}
@@ -114,7 +126,12 @@ export function Hud({theme}: HudProps): ReactElement {
 			flexDirection="row"
 			width="100%"
 		>
-			<MetricsSection label="MEM" value={memValue} bar={memBar} theme={theme} />
+			<MetricsSection
+				label="MEM"
+				value={memValue}
+				bar={memBar}
+				theme={theme}
+			/>
 			<MetricsSection
 				label="RAM"
 				value={ramValue}
@@ -122,12 +139,26 @@ export function Hud({theme}: HudProps): ReactElement {
 				theme={theme}
 				showBar={false}
 			/>
-			<MetricsSection label="CPU" value={cpuValue} bar={cpuBar} theme={theme} />
-			<Box flexDirection="column" marginLeft={Infinity}>
-				<Text color={theme.hudText} dimColor>
+			<MetricsSection
+				label="CPU"
+				value={cpuValue}
+				bar={cpuBar}
+				theme={theme}
+			/>
+			<Box
+				flexDirection="column"
+				marginLeft={Infinity}
+			>
+				<Text
+					color={theme.hudText}
+					dimColor
+				>
 					TIME
 				</Text>
-				<Text color={theme.accent} bold>
+				<Text
+					color={theme.accent}
+					bold
+				>
 					{timeValue}
 				</Text>
 			</Box>

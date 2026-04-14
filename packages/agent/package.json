@@ -11,10 +11,10 @@
 		"@buddy/memory": "*",
 		"@buddy/providers": "*",
 		"@buddy/shared": "*",
-		"agents": "^0.10.0"
+		"agents": "^0.11.0"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^4.20260410.1",
+		"@cloudflare/workers-types": "^4.20260414.1",
 		"@types/bun": "1.3.12"
 	}
 }

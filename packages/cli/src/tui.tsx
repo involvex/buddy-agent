@@ -298,7 +298,10 @@ export function App({
 				: theme.statusConnecting
 
 	return (
-		<Box flexDirection="column" width="100%">
+		<Box
+			flexDirection="column"
+			width="100%"
+		>
 			<Box
 				borderStyle="round"
 				borderColor={
@@ -315,7 +318,10 @@ export function App({
 				}
 				paddingX={1}
 			>
-				<Text bold color={theme.accent}>
+				<Text
+					bold
+					color={theme.accent}
+				>
 					buddy-agent
 				</Text>
 				<Text color={theme.foreground}> • cli:{config.userId} • </Text>
@@ -334,14 +340,26 @@ export function App({
 				</Text>
 			</Box>
 
-			<Box flexDirection="column" paddingX={2} paddingY={1} flexGrow={1}>
+			<Box
+				flexDirection="column"
+				paddingX={2}
+				paddingY={1}
+				flexGrow={1}
+			>
 				{visibleMessages.length === 0 && (
-					<Text color={theme.foreground} dimColor>
+					<Text
+						color={theme.foreground}
+						dimColor
+					>
 						Type a message to start chatting. Use /help for commands.
 					</Text>
 				)}
 				{visibleMessages.map(message => (
-					<Box key={message.id} flexDirection="column" marginBottom={1}>
+					<Box
+						key={message.id}
+						flexDirection="column"
+						marginBottom={1}
+					>
 						<Text
 							bold
 							color={message.role === 'user' ? theme.userText : theme.buddyText}
@@ -361,14 +379,25 @@ export function App({
 			</Box>
 
 			{commandQuery !== null && commandSuggestions.length > 0 && (
-				<Box flexDirection="column" paddingX={2} marginBottom={1}>
-					<Text color={theme.foreground} dimColor>
+				<Box
+					flexDirection="column"
+					paddingX={2}
+					marginBottom={1}
+				>
+					<Text
+						color={theme.foreground}
+						dimColor
+					>
 						{commandQuery.length === 0
 							? 'Available commands'
 							: `Matching commands for /${commandQuery}`}
 					</Text>
 					{commandSuggestions.map(command => (
-						<Text key={command.name} color={theme.foreground} dimColor>
+						<Text
+							key={command.name}
+							color={theme.foreground}
+							dimColor
+						>
 							{command.usage ?? `/${command.name}`} - {command.description}
 						</Text>
 					))}
