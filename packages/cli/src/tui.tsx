@@ -110,6 +110,90 @@ function telegramSyncDot(status: TelegramSyncStatus): string {
 	}
 }
 
+interface CommandPaletteProps {
+	theme: Theme
+	search: string
+	commands: readonly RegisteredCliCommand[]
+	selectedIndex: number
+}
+
+function CommandPalette({
+	theme,
+	search,
+	commands,
+	selectedIndex,
+}: CommandPaletteProps): ReactElement {
+	return (
+		<Box
+			flexDirection="column"
+			borderStyle="double"
+			borderColor={theme.accent as any}
+			paddingX={1}
+			position="absolute"
+			marginTop={5}
+			marginLeft={10}
+			width={50}
+		>
+			<Box marginBottom={1}>
+				<Text
+					color={theme.accent}
+					bold
+				>
+					{' '}
+					COMMAND PALETTE{' '}
+				</Text>
+			</Box>
+			<Box marginBottom={1}>
+				<Text color={theme.foreground}>Search: </Text>
+				<Text
+					color={theme.accent}
+					bold
+				>
+					{search}
+				</Text>
+				<Text
+					color={theme.foreground}
+					dimColor
+				>
+					_
+				</Text>
+			</Box>
+			<Box flexDirection="column">
+				{commands.length === 0 ? (
+					<Text
+						color={theme.foreground}
+						dimColor
+					>
+						No commands found
+					</Text>
+				) : (
+					commands.slice(0, 8).map((cmd, idx) => (
+						<Box
+							key={cmd.name}
+							paddingX={1}
+							backgroundColor={
+								idx === selectedIndex ? (theme.accent as any) : undefined
+							}
+						>
+							<Text color={idx === selectedIndex ? 'black' : theme.foreground}>
+								/{cmd.name}
+							</Text>
+							<Box marginLeft={2}>
+								<Text
+									color={idx === selectedIndex ? 'black' : theme.foreground}
+									dimColor={idx !== selectedIndex}
+								>
+									{cmd.description}
+								</Text>
+							</Box>
+						</Box>
+					))
+				)}
+			</Box>
+		</Box>
+	)
+}
+
 interface AppProps {
 	config: CliConfig
 	commandRegistry: CommandRegistry
@@ -136,6 +220,17 @@ export function App({
 	const spinnerFrame = useSpinner(waiting)
 	const [themeName, setThemeName] = useState<ThemeName>(() => loadTheme())
 	const theme = getTheme(themeName)
+
+	// --- New State for TUI Improvements ---
+	const [isMenuOpen, setIsMenuOpen] = useState(false)
+	const [menuSearch, setMenuSearch] = useState('')
+	const [menuIndex, setMenuIndex] = useState(0)
+	const [scrollOffset, setScrollOffset] = useState(0)
+	const [focusedElement, setFocusedElement] = useState<
+		'input' | 'messages' | 'sidebar'
+	>('input')
+	// ---------------------------------------
+
 	const [client] = useState(
 		() =>
 			new BuddyClient({
@@ -200,6 +295,16 @@ export function App({
 	const commandSuggestions =
 		commandQuery === null ? [] : commandRegistry.matchPrefix(commandQuery)
 
+	// Filtered commands for the Ctrl+P menu
+	const menuCommands = commandRegistry
+		.list()
+		.filter(
+			cmd =>
+				!menuSearch ||
+				cmd.name.includes(menuSearch) ||
+				cmd.description.toLowerCase().includes(menuSearch.toLowerCase()),
+		)
+
 	const runLocalCommand = useCallback(
 		async (command: RegisteredCliCommand, text: string) => {
 			try {
@@ -232,34 +337,116 @@ export function App({
 		[addMessage, client, commandRegistry, config, handleExit, themeName],
 	)
 
-	useInput((input, key) => {
-		if (key.tab && commandQuery !== null) {
-			const completion = commandRegistry.completePrefix(commandQuery)
-			if (completion) {
-				setInput(completion)
-				setInputInstanceKey(currentKey => currentKey + 1)
+	useInput((inputStr, key) => {
+		// --- Ctrl+P: Toggle Menu ---
+		if (key.ctrl && inputStr === 'p') {
+			setIsMenuOpen(prev => !prev)
+			setMenuSearch('')
+			setMenuIndex(0)
+			return
+		}
+
+		// --- Ctrl+L: Clear Screen/History ---
+		if (key.ctrl && inputStr === 'l') {
+			clear()
+			setMessages([])
+			return
+		}
+
+		// --- Escape: Close Menu ---
+		if (key.escape && isMenuOpen) {
+			setIsMenuOpen(false)
+			return
+		}
+
+		// --- Tab: Cycle Focus ---
+		if (key.tab && !isMenuOpen) {
+			setFocusedElement(prev => {
+				if (key.shift) {
+					if (prev === 'input') return 'sidebar'
+					if (prev === 'sidebar') return 'messages'
+					return 'input'
+				} else {
+					if (prev === 'input') return 'messages'
+					if (prev === 'messages') return 'sidebar'
+					return 'input'
+				}
+			})
+			return
+		}
+
+		// --- Menu Navigation ---
+		if (isMenuOpen) {
+			if (key.upArrow) {
+				setMenuIndex(prev => (prev > 0 ? prev - 1 : menuCommands.length - 1))
+				return
+			}
+			if (key.downArrow) {
+				setMenuIndex(prev => (prev < menuCommands.length - 1 ? prev + 1 : 0))
+				return
+			}
+			if (key.return) {
+				const selected = menuCommands[menuIndex]
+				if (selected) {
+					setIsMenuOpen(false)
+					void runLocalCommand(selected, `/${selected.name}`)
+				}
+				return
+			}
+			// When menu is open, capture typing for search
+			if (inputStr && !key.ctrl && !key.meta) {
+				setMenuSearch(prev =>
+					key.backspace || key.delete ? prev.slice(0, -1) : prev + inputStr,
+				)
+				setMenuIndex(0)
 				return
 			}
 			return
 		}
+
+		// --- Message Scrolling ---
+		if (focusedElement === 'messages') {
+			if (key.pageUp || key.upArrow) {
+				setScrollOffset(prev => prev + 1)
+				return
+			}
+			if (key.pageDown || key.downArrow) {
+				setScrollOffset(prev => Math.max(0, prev - 1))
+				return
+			}
+		}
+
+		// Existing handlers (Input history & Tab completion)
+		if (focusedElement === 'input') {
+			if (key.tab && commandQuery !== null) {
+				const completion = commandRegistry.completePrefix(commandQuery)
+				if (completion) {
+					setInput(completion)
+					setInputInstanceKey(currentKey => currentKey + 1)
+					return
+				}
+				return
+			}
+			if (key.upArrow) {
+				if (historyIndex < inputHistory.length - 1) {
+					const newIndex = historyIndex + 1
+					setHistoryIndex(newIndex)
+					setInput(inputHistory[newIndex] ?? '')
+				}
+				return
+			}
+			if (key.downArrow) {
+				if (historyIndex > -1) {
+					const newIndex = historyIndex - 1
+					setHistoryIndex(newIndex)
+					setInput(newIndex === -1 ? '' : (inputHistory[newIndex] ?? ''))
+				}
+				return
+			}
+		}
+
 		if (key.ctrl && key.escape) {
 			handleExit()
-			return
-		}
-		if (key.upArrow) {
-			if (historyIndex < inputHistory.length - 1) {
-				const newIndex = historyIndex + 1
-				setHistoryIndex(newIndex)
-				setInput(inputHistory[newIndex] ?? '')
-			}
-			return
-		}
-		if (key.downArrow) {
-			if (historyIndex > -1) {
-				const newIndex = historyIndex - 1
-				setHistoryIndex(newIndex)
-				setInput(newIndex === -1 ? '' : (inputHistory[newIndex] ?? ''))
-			}
 			return
 		}
 	})
@@ -288,7 +475,11 @@ export function App({
 		[addMessage, client, commandRegistry, runLocalCommand],
 	)
 
-	const visibleMessages = messages.slice(-20)
+	// Calculate visible messages with scrolling
+	const pageSize = 15
+	const startIdx = Math.max(0, messages.length - pageSize - scrollOffset)
+	const endIdx = Math.max(0, messages.length - scrollOffset)
+	const visibleMessages = messages.slice(startIdx, endIdx)
 
 	const statusColor =
 		status === 'connected'
@@ -302,19 +493,21 @@ export function App({
 			flexDirection="column"
 			width="100%"
 		>
+			{/* Command Palette Overlay */}
+			{isMenuOpen && (
+				<CommandPalette
+					theme={theme}
+					search={menuSearch}
+					commands={menuCommands}
+					selectedIndex={menuIndex}
+				/>
+			)}
+
+			{/* Header */}
 			<Box
 				borderStyle="round"
 				borderColor={
-					theme.border as
-						| 'gray'
-						| 'white'
-						| 'green'
-						| 'magenta'
-						| 'yellow'
-						| 'cyan'
-						| 'blue'
-						| 'red'
-						| 'black'
+					(focusedElement === 'sidebar' ? theme.accent : theme.border) as any
 				}
 				paddingX={1}
 			>
@@ -326,56 +519,119 @@ export function App({
 				</Text>
 				<Text color={theme.foreground}> • cli:{config.userId} • </Text>
 				<Text color={statusColor}>{statusDot(status)}</Text>
-				<Text color={theme.foreground}> </Text>
-				<Text
-					color={
-						telegramStatus === 'syncing'
-							? 'green'
-							: telegramStatus === 'error'
-								? 'red'
-								: 'gray'
-					}
-				>
-					{telegramSyncDot(telegramStatus)}
-				</Text>
 			</Box>
 
+			{/* Main Content Area: Sidebar + Messages */}
 			<Box
-				flexDirection="column"
-				paddingX={2}
-				paddingY={1}
 				flexGrow={1}
+				flexDirection="row"
 			>
-				{visibleMessages.length === 0 && (
+				{/* Sidebar */}
+				<Box
+					flexDirection="column"
+					width={25}
+					borderStyle="round"
+					borderColor={
+						(focusedElement === 'sidebar' ? theme.accent : theme.border) as any
+					}
+					paddingX={1}
+				>
 					<Text
-						color={theme.foreground}
-						dimColor
+						color={theme.accent}
+						bold
+						underline
 					>
-						Type a message to start chatting. Use /help for commands.
+						PLATFORMS
 					</Text>
-				)}
-				{visibleMessages.map(message => (
+					<Box marginTop={1}>
+						<Text
+							color={
+								telegramStatus === 'syncing'
+									? 'green'
+									: telegramStatus === 'error'
+										? 'red'
+										: 'gray'
+							}
+						>
+							{telegramSyncDot(telegramStatus)}
+						</Text>
+					</Box>
 					<Box
-						key={message.id}
+						marginTop={1}
 						flexDirection="column"
-						marginBottom={1}
 					>
 						<Text
-							bold
-							color={message.role === 'user' ? theme.userText : theme.buddyText}
+							color={theme.foreground}
+							dimColor
 						>
-							[{message.role === 'user' ? 'you' : 'buddy'}
-							{message.source === 'telegram' ? ' TG' : ''}
-							{message.pending ? ' sending...' : ''}]
+							SHORTCUTS
 						</Text>
-						<Text color={theme.foreground}>{message.text}</Text>
+						<Text color={theme.foreground}>^P Menu</Text>
+						<Text color={theme.foreground}>^L Clear</Text>
+						<Text color={theme.foreground}>TAB Focus</Text>
 					</Box>
-				))}
-				{waiting && (
-					<Box>
-						<Text color="yellow">{spinnerFrame} Thinking…</Text>
-					</Box>
-				)}
+				</Box>
+
+				{/* Message Area */}
+				<Box
+					flexDirection="column"
+					paddingX={2}
+					paddingY={1}
+					flexGrow={1}
+					borderStyle="round"
+					borderColor={
+						(focusedElement === 'messages' ? theme.accent : theme.border) as any
+					}
+				>
+					{scrollOffset > 0 && (
+						<Box
+							justifyContent="center"
+							marginBottom={1}
+						>
+							<Text
+								color={theme.accent}
+								bold
+								inverse
+							>
+								{' '}
+								↑ SCROLLING BACK ({scrollOffset} msgs) ↑{' '}
+							</Text>
+						</Box>
+					)}
+
+					{visibleMessages.length === 0 && scrollOffset === 0 && (
+						<Text
+							color={theme.foreground}
+							dimColor
+						>
+							Type a message to start chatting. Use ^P for command menu.
+						</Text>
+					)}
+					{visibleMessages.map(message => (
+						<Box
+							key={message.id}
+							flexDirection="column"
+							marginBottom={1}
+						>
+							<Text
+								bold
+								color={
+									message.role === 'user' ? theme.userText : theme.buddyText
+								}
+							>
+								[{message.role === 'user' ? 'you' : 'buddy'}
+								{message.source === 'telegram' ? ' TG' : ''}
+								{message.pending ? ' sending...' : ''}]
+							</Text>
+							<Text color={theme.foreground}>{message.text}</Text>
+						</Box>
+					))}
+					{waiting && (
+						<Box>
+							<Text color="yellow">{spinnerFrame} Thinking…</Text>
+						</Box>
+					)}
+				</Box>
 			</Box>
 
 			{commandQuery !== null && commandSuggestions.length > 0 && (
@@ -406,33 +662,28 @@ export function App({
 
 			<Hud theme={theme} />
 
+			{/* Input Bar */}
 			<Box
 				borderStyle="round"
 				borderColor={
-					theme.border as
-						| 'gray'
-						| 'white'
-						| 'green'
-						| 'magenta'
-						| 'yellow'
-						| 'cyan'
-						| 'blue'
-						| 'red'
-						| 'black'
+					(focusedElement === 'input' ? theme.accent : theme.border) as any
 				}
 				paddingX={1}
 				alignItems="center"
-				position={'static'}
-				bottom={0}
 				width="100%"
 			>
-				<Text color={theme.foreground}>&gt; </Text>
+				<Text color={theme.foreground}>
+					{focusedElement === 'input' ? '> ' : '  '}
+				</Text>
 				<TextInput
 					key={inputInstanceKey}
 					value={input}
-					onChange={setInput}
-					onSubmit={handleSubmit}
-					placeholder="Message Buddy…"
+					onChange={focusedElement === 'input' ? setInput : () => {}}
+					onSubmit={focusedElement === 'input' ? handleSubmit : () => {}}
+					placeholder={
+						focusedElement === 'input' ? 'Message Buddy…' : 'Tab to focus input'
+					}
+					focus={focusedElement === 'input'}
 				/>
 			</Box>
 		</Box>
