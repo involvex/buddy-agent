@@ -11,6 +11,7 @@ import {
 } from './commands/index.js'
 import {type ReactElement, useCallback, useEffect, useState} from 'react'
 import {getTheme, type Theme, type ThemeName} from './themes.js'
+import {expandFileReferences} from './file-resolver.js'
 import {Box, Text, useApp, useInput} from 'ink'
 import {loadTheme} from './theme-config.js'
 import {type CliConfig} from './config.js'
@@ -468,11 +469,22 @@ export function App({
 				return
 			}
 
-			addMessage('user', text)
+			// Expand @ file references
+			const {expandedText, warnings} = expandFileReferences(
+				text,
+				config.maxFileSize,
+			)
+
+			// Show warnings for failed files
+			for (const warning of warnings) {
+				addMessage('buddy', `⚠️ ${warning}`)
+			}
+
+			addMessage('user', expandedText)
 			setWaiting(true)
-			client.send(text)
+			client.send(expandedText)
 		},
-		[addMessage, client, commandRegistry, runLocalCommand],
+		[addMessage, client, commandRegistry, runLocalCommand, config],
 	)
 
 	// Calculate visible messages with scrolling

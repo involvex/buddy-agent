@@ -7,6 +7,7 @@ export interface CliConfig {
 	secret: string
 	userId: string
 	commandDirectories: readonly string[]
+	maxFileSize: number
 }
 
 function parseDotEnv(content: string): Record<string, string> {
@@ -57,6 +58,14 @@ export function loadConfig(argv: string[]): CliConfig {
 		args['commands-dir'] ??
 		process.env.BUDDY_COMMANDS_DIR ??
 		join(homedir(), '.buddy-agent', 'commands')
+	const maxFileSizeArg = Number(args['max-file-size'])
+	const maxFileSizeEnv = Number(process.env.BUDDY_MAX_FILE_SIZE)
+	const maxFileSize =
+		!isNaN(maxFileSizeArg) && maxFileSizeArg > 0
+			? maxFileSizeArg
+			: !isNaN(maxFileSizeEnv) && maxFileSizeEnv > 0
+				? maxFileSizeEnv
+				: 1_048_576
 
 	if (!secret) {
 		console.error(
@@ -74,6 +83,7 @@ export function loadConfig(argv: string[]): CliConfig {
 		secret,
 		userId,
 		commandDirectories: [commandsDir],
+		maxFileSize,
 	}
 }
 

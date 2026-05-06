@@ -1,4 +1,5 @@
 import type {CliCommand} from '../types.js'
+import {configCommand} from './config.js'
 import {buddyCommands} from './buddy.js'
 import {themeCommand} from './theme.js'
 import {clearCommand} from './clear.js'
@@ -12,5 +13,6 @@ export const builtinCommands: CliCommand[] = [
 	exitCommand,
 	themeCommand,
 	bootCommand,
+	configCommand,
 	...buddyCommands,
 ]
