@@ -23,7 +23,7 @@ function parseTelegramUpdate(body: unknown): IncomingMessage | null {
 	const chat = msg.chat as Record<string, unknown>
 
 	const userId = String((from?.id as string | number | undefined) ?? 'unknown')
-	const chatId = String(chat.id as string | number)
+	const chatId = String(chat.id)
 	const text =
 		(msg.text as string | undefined) ??
 		(msg.caption as string | undefined) ??

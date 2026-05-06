@@ -259,7 +259,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			const raw =
 				typeof message === 'string'
 					? message
-					: new TextDecoder().decode(message as ArrayBuffer)
+					: new TextDecoder().decode(message)
 			const data = JSON.parse(raw) as Record<string, unknown>
 			if (data.type !== 'message' || typeof data.text !== 'string') return
 			const userId = this.name.split(':')[1] ?? 'local'

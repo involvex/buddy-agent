@@ -15,10 +15,10 @@
 		"@buddy/agent": "*",
 		"@buddy/platforms": "*",
 		"@buddy/shared": "*",
-		"agents": "^0.11.0"
+		"agents": "^0.11.9"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^4.20260414.1",
-		"wrangler": "4.82.2"
+		"@cloudflare/workers-types": "^4.20260506.1",
+		"wrangler": "4.88.0"
 	}
 }

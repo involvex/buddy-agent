@@ -46,7 +46,7 @@ export class WhatsAppAdapter implements PlatformAdapter {
 		const body = payload as WAWebhookBody
 		if (body.object !== 'whatsapp_business_account') return null
 
-		const entry = body.entry[0] as WAEntry | undefined
+		const entry = body.entry[0]
 		const change = entry?.changes[0]
 		const value = change?.value
 		if (!value) return null
