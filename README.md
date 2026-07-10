@@ -102,6 +102,18 @@ export default {
 Local commands handle their own UI behavior. Slash commands that are not handled locally are still
 forwarded to Buddy.
 
+## Telegram slash commands
+
+Buddy handles slash commands in-chat (e.g. `/help`, `/new`, `/provider`, `/model`). To register them
+in Telegram's autocomplete menu, run:
+
+```bash
+TELEGRAM_BOT_TOKEN=<token> bun run packages/worker/scripts/register-telegram-commands.ts
+```
+
+Re-run whenever the command list changes. Optionally set `TELEGRAM_BOT_USERNAME` in worker secrets
+so `/help@YourBot` is normalized correctly.
+
 ## Discord slash commands
 
 If you change the registered Discord command list, re-register the application commands before

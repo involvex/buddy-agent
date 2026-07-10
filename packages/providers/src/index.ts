@@ -92,8 +92,7 @@ function buildRoutingMatrix(): Record<TaskType, RouteEntry[]> {
 	}
 
 	const defaultProvider = process.env.BUDDY_DEFAULT_PROVIDER as
-		| ProviderId
-		| undefined
+		ProviderId | undefined
 	if (
 		defaultProvider &&
 		['kilo', 'gemini', 'copilot', 'opencode'].includes(defaultProvider)
@@ -149,6 +148,7 @@ export async function callProvider(
 	opts: ProviderCallOptions,
 	cfg: ProviderConfig,
 	providerOverride?: ProviderId,
+	modelOverrides?: Partial<Record<ProviderId, string>>,
 ): Promise<ProviderResponse> {
 	const registry = buildRegistry(cfg)
 
@@ -168,9 +168,11 @@ export async function callProvider(
 		const adapter = registry.get(key)
 		if (!adapter) continue
 
+		const modelOverride = modelOverrides?.[entry.provider]
+
 		try {
-			logger.info('Calling provider', {key, taskType})
-			return await adapter.call(opts)
+			logger.info('Calling provider', {key, taskType, model: modelOverride})
+			return await adapter.call({...opts, model: modelOverride})
 		} catch (err) {
 			logger.warn('Provider failed, trying next fallback', {
 				key,

@@ -19,13 +19,14 @@ export class CopilotProvider implements ProviderAdapter {
 
 	async call(opts: ProviderCallOptions): Promise<ProviderResponse> {
 		const start = Date.now()
+		const model = (opts.model ?? this.model) as CopilotModel
 
 		const messages: ChatMessage[] = opts.systemPrompt
 			? [{role: 'system', content: opts.systemPrompt}, ...opts.messages]
 			: opts.messages
 
 		const body = {
-			model: this.model,
+			model,
 			messages,
 			max_tokens: opts.maxTokens ?? 2048,
 			temperature: opts.temperature ?? 0.7,
@@ -56,7 +57,7 @@ export class CopilotProvider implements ProviderAdapter {
 		return {
 			content,
 			provider: 'copilot',
-			model: this.model,
+			model,
 			tokensInput: data.usage?.prompt_tokens,
 			tokensOutput: data.usage?.completion_tokens,
 			latencyMs: Date.now() - start,

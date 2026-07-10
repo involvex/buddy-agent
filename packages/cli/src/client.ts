@@ -3,10 +3,7 @@ import {homedir} from 'os'
 import {join} from 'path'
 
 export type ConnectionStatus =
-	| 'connecting'
-	| 'connected'
-	| 'disconnected'
-	| 'error'
+	'connecting' | 'connected' | 'disconnected' | 'error'
 
 export type TelegramSyncStatus = 'idle' | 'syncing' | 'error'
 

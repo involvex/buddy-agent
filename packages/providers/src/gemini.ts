@@ -15,7 +15,7 @@ export class GeminiProvider implements ProviderAdapter {
 
 	async call(opts: ProviderCallOptions): Promise<ProviderResponse> {
 		const start = Date.now()
-		const model = DEFAULT_MODEL
+		const model = opts.model ?? DEFAULT_MODEL
 
 		// Convert ChatMessage[] → Gemini content format (role "model" instead of "assistant").
 		// System messages are handled via systemInstruction, not as content turns.

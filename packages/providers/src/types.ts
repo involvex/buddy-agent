@@ -7,6 +7,7 @@ export interface ProviderCallOptions {
 	maxTokens?: number
 	temperature?: number
 	enableSearch?: boolean // when true, Gemini uses Google Search grounding
+	model?: string // runtime model override (per-user preference)
 }
 
 /** Every provider adapter implements this contract. */

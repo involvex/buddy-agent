@@ -12,9 +12,7 @@ export type TaskType =
 export type ProviderId = 'kilo' | 'gemini' | 'copilot' | 'opencode'
 
 export type CopilotModel =
-	| 'gpt-4o'
-	| 'gpt-5.1-mini'
-	| 'github/claude-sonnet-4.6'
+	'gpt-4o' | 'gpt-5.1-mini' | 'github/claude-sonnet-4.6'
 
 export type Platform = 'telegram' | 'discord' | 'slack' | 'whatsapp' | 'cli'
 
@@ -53,6 +51,7 @@ export interface UserPreferences {
 	preferredProvider?: ProviderId
 	budgetMode?: 'tight' | 'normal' | 'max-quality'
 	taskOverrides?: Partial<Record<TaskType, ProviderId>>
+	modelOverrides?: Partial<Record<ProviderId, string>>
 	timezone?: string
 	language?: string
 }

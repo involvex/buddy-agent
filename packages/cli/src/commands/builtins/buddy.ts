@@ -8,6 +8,24 @@ function toErrorMessage(error: unknown): string {
 
 export const buddyCommands: CliCommand[] = [
 	{
+		name: 'new',
+		description: 'Start a fresh conversation',
+		scope: 'passthrough',
+		usage: '/new',
+	},
+	{
+		name: 'provider',
+		description: 'Show or set AI provider',
+		scope: 'passthrough',
+		usage: '/provider [provider]',
+	},
+	{
+		name: 'model',
+		description: 'Show or set model for current provider',
+		scope: 'passthrough',
+		usage: '/model [model]',
+	},
+	{
 		name: 'use',
 		description: 'Switch AI provider (kilo, gemini, copilot, opencode)',
 		scope: 'passthrough',

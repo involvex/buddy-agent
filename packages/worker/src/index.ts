@@ -1,4 +1,5 @@
 import type {IncomingMessage} from '@buddy/shared'
+import {TelegramAdapter} from '@buddy/platforms'
 import {BuddyAgent} from '@buddy/agent'
 import type {Env} from '@buddy/agent'
 import {getAgentByName} from 'agents'
@@ -12,36 +13,12 @@ function verifyTelegramSecret(req: Request, env: Env): boolean {
 	return secret === env.TELEGRAM_WEBHOOK_SECRET
 }
 
-function parseTelegramUpdate(body: unknown): IncomingMessage | null {
-	const update = body as Record<string, unknown>
-	const msg = (update.message ?? update.edited_message) as
-		| Record<string, unknown>
-		| undefined
-	if (!msg) return null
-
-	const from = msg.from as Record<string, unknown> | undefined
-	const chat = msg.chat as Record<string, unknown>
-
-	const userId = String((from?.id as string | number | undefined) ?? 'unknown')
-	const chatId = String(chat.id)
-	const text =
-		(msg.text as string | undefined) ??
-		(msg.caption as string | undefined) ??
-		''
-	const msgId = String((msg.message_id as string | number | undefined) ?? '')
-
-	if (!text.trim()) return null
-
-	return {
-		platform: 'telegram',
-		userId,
-		chatId,
-		text,
-		messageId: msgId,
-		displayName: (from?.first_name as string | undefined) ?? '',
-		timestamp: Date.now(),
-		raw: body,
-	}
+function parseTelegramUpdate(body: unknown, env: Env): IncomingMessage | null {
+	const adapter = new TelegramAdapter(
+		env.TELEGRAM_BOT_TOKEN,
+		env.TELEGRAM_BOT_USERNAME,
+	)
+	return adapter.parseIncoming(body)
 }
 
 // ─── Discord helpers ─────────────────────────────────────────────────────────
@@ -91,7 +68,10 @@ const DISCORD_BUDDY_COMMANDS = new Set([
 	'help',
 	'link',
 	'memory',
+	'model',
+	'new',
 	'ping',
+	'provider',
 	'quality',
 	'remember',
 	'remind',
@@ -124,8 +104,7 @@ function collectDiscordCommandArgs(
 
 function buildDiscordIncomingText(body: Record<string, unknown>): string {
 	const data = body.data as
-		| {name?: string; options?: DiscordCommandOption[]}
-		| undefined
+		{name?: string; options?: DiscordCommandOption[]} | undefined
 	const commandName = typeof data?.name === 'string' ? data.name.trim() : ''
 	if (!commandName) {
 		return String((body.content as string | undefined) ?? '').trim()
@@ -254,7 +233,7 @@ export default {
 				return new Response('Bad Request', {status: 400})
 			}
 
-			const incoming = parseTelegramUpdate(body)
+			const incoming = parseTelegramUpdate(body, env)
 			if (!incoming) {
 				// Telegram sends update types we don't handle (e.g. channel_post, callback_query).
 				return new Response('ok')

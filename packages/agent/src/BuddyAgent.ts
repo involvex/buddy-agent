@@ -6,9 +6,17 @@ import {
 	upsertUsageStat as upsertUsageStatD1,
 	getSession,
 	appendToSession,
+	clearSession,
 	getRateCount,
 	incrementRateCount,
 } from '@buddy/memory'
+import {
+	PROVIDER_MODELS,
+	getDefaultModel,
+	isValidModelForProvider,
+	logger,
+	sanitizeTelegramHtml,
+} from '@buddy/shared'
 import type {
 	BuddyState,
 	IncomingMessage,
@@ -23,7 +31,6 @@ import {
 } from './classifier.js'
 import {Agent, type Connection, type WSMessage} from 'agents'
 import type {ProductHuntPost} from './tools/productHunt.js'
-import {logger, sanitizeTelegramHtml} from '@buddy/shared'
 import type {WebSearchResult} from './tools/webSearch.js'
 import {productHuntSearch} from './tools/productHunt.js'
 import type {ContextExtras} from './context.js'
@@ -55,6 +62,7 @@ export interface Env {
 	// Telegram
 	TELEGRAM_BOT_TOKEN: string
 	TELEGRAM_WEBHOOK_SECRET: string
+	TELEGRAM_BOT_USERNAME?: string
 	TELEGRAM_CHAT_ID?: string
 
 	// Discord (optional — Phase 7)
@@ -404,6 +412,11 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			if (text.startsWith('/')) {
 				const handled = await this.handleCommand(incoming)
 				if (handled) return
+				await this.sendReply(
+					incoming,
+					`❓ Unknown command. Send /help to see available commands.`,
+				)
+				return
 			}
 
 			// ── Rate-limit check (KV counter) ─────────────────────────────────────
@@ -493,6 +506,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				{systemPrompt, messages, taskType, enableSearch},
 				cfg,
 				providerOverride,
+				this.state.preferences.modelOverrides,
 			)
 
 			// ── Reply ─────────────────────────────────────────────────────────────
@@ -589,6 +603,83 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 
 	// ── Command handler ─────────────────────────────────────────────────────────
 
+	private static readonly PROVIDER_ALIASES: Record<string, ProviderId> = {
+		kilo: 'kilo',
+		gemini: 'gemini',
+		copilot: 'copilot',
+		claude: 'copilot',
+		opencode: 'opencode',
+		mini: 'opencode',
+	}
+
+	private getEffectiveProvider(): ProviderId | null {
+		const overrides = this.state.preferences.taskOverrides
+		if (overrides) {
+			const values = [...new Set(Object.values(overrides))]
+			if (values.length === 1) return values[0] ?? null
+		}
+		return this.state.preferences.preferredProvider ?? null
+	}
+
+	private setProviderForAllTasks(pid: ProviderId): void {
+		const prefs = this.state.preferences
+		const overrides = {...(prefs.taskOverrides ?? {})}
+		;(
+			[
+				'quick',
+				'code',
+				'dev-complex',
+				'analysis',
+				'writing',
+				'creative',
+				'factual',
+			] as TaskType[]
+		).forEach(t => {
+			overrides[t] = pid
+		})
+		this.setState({
+			...this.state,
+			preferences: {...prefs, taskOverrides: overrides, preferredProvider: pid},
+		})
+	}
+
+	private async handleProviderCommand(
+		msg: IncomingMessage,
+		hint: string | undefined,
+	): Promise<void> {
+		if (!hint) {
+			const current = this.getEffectiveProvider()
+			const model = current
+				? (this.state.preferences.modelOverrides?.[current] ??
+					getDefaultModel(current))
+				: null
+			const providerLine = current
+				? `Current provider: <b>${current}</b>`
+				: 'Provider: <b>auto-routed</b> (task-based)'
+			const modelLine =
+				current && model ? `\nCurrent model: <b>${model}</b>` : ''
+			await this.sendReply(
+				msg,
+				`${providerLine}${modelLine}\n\nTo change: /provider &lt;name&gt;\nOptions: kilo, gemini, copilot, claude, opencode`,
+			)
+			return
+		}
+
+		const pid = BuddyAgent.PROVIDER_ALIASES[hint.toLowerCase()]
+		if (pid) {
+			this.setProviderForAllTasks(pid)
+			await this.sendReply(
+				msg,
+				`✅ Provider set to <b>${pid}</b> for all tasks.`,
+			)
+		} else {
+			await this.sendReply(
+				msg,
+				`❓ Unknown provider. Try: kilo, gemini, copilot, claude, opencode`,
+			)
+		}
+	}
+
 	private async handleCommand(msg: IncomingMessage): Promise<boolean> {
 		const {text, chatId, userId} = msg
 		const lower = text.toLowerCase()
@@ -599,7 +690,10 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				msg,
 				`👋 <b>Buddy Agent</b> — your personal AI assistant\n\n` +
 					`<b>Commands:</b>\n` +
-					`/use &lt;provider&gt; — set default: kilo, gemini, copilot, claude, opencode\n` +
+					`/new — start a fresh conversation (keeps memories &amp; settings)\n` +
+					`/provider [name] — show or set AI provider\n` +
+					`/model [name] — show or set model for current provider\n` +
+					`/use &lt;provider&gt; — set provider (alias for /provider)\n` +
 					`/quality max|normal — quality preference\n` +
 					`/budget tight|normal — cost preference\n` +
 					`/search &lt;query&gt; — live web search\n` +
@@ -613,7 +707,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 					`/stats — usage stats\n` +
 					`/memory — list recent stored facts\n` +
 					`/link &lt;platform&gt;:&lt;userId&gt; — link another platform to share memory\n` +
-					`/ping — send a Ping to buddy-agent.involvex.workers.dev to check connectivity`,
+					`/ping — check connectivity`,
 			)
 			return true
 		}
@@ -632,51 +726,89 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			return true
 		}
 
+		// /new — clear chat history only
+		if (lower === '/new' || lower.startsWith('/new ')) {
+			const convId = `${msg.platform}:${chatId}`
+			await clearSession(this.env.BUDDY_SESSIONS, convId)
+			this.sql`DELETE FROM messages`
+			await this.sendReply(
+				msg,
+				'🆕 Started a new conversation. Your memories and settings are unchanged.',
+			)
+			return true
+		}
+
+		// /provider [name]
+		if (lower === '/provider' || lower.startsWith('/provider ')) {
+			const hint = text.slice('/provider'.length).trim() || undefined
+			await this.handleProviderCommand(msg, hint)
+			return true
+		}
+
+		// /model [name]
+		if (lower === '/model' || lower.startsWith('/model ')) {
+			const provider = this.getEffectiveProvider()
+			if (!provider) {
+				await this.sendReply(
+					msg,
+					'❓ No provider set. Use /provider &lt;name&gt; first, or send a message for auto-routing.',
+				)
+				return true
+			}
+
+			const modelHint = text.slice('/model'.length).trim()
+			if (!modelHint) {
+				const current =
+					this.state.preferences.modelOverrides?.[provider] ??
+					getDefaultModel(provider)
+				const models = PROVIDER_MODELS[provider]
+				const lines = models.map(m =>
+					m === current ? `• <b>${m}</b> (current)` : `• ${m}`,
+				)
+				await this.sendReply(
+					msg,
+					`🤖 <b>Models for ${provider}:</b>\n\n${lines.join('\n')}\n\nTo change: /model &lt;name&gt;`,
+				)
+				return true
+			}
+
+			if (!isValidModelForProvider(provider, modelHint)) {
+				const models = PROVIDER_MODELS[provider].join(', ')
+				await this.sendReply(
+					msg,
+					`❓ Unknown model for <b>${provider}</b>.\nValid options: ${models}`,
+				)
+				return true
+			}
+
+			const prefs = this.state.preferences
+			this.setState({
+				...this.state,
+				preferences: {
+					...prefs,
+					modelOverrides: {
+						...(prefs.modelOverrides ?? {}),
+						[provider]: modelHint,
+					},
+				},
+			})
+			await this.sendReply(
+				msg,
+				`✅ Model set to <b>${modelHint}</b> for <b>${provider}</b>.`,
+			)
+			return true
+		}
+
 		// /use <provider>
 		const useMatch = /^\/use\s+(\w[\w/.-]*)/i.exec(text)
 		if (useMatch) {
-			// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-			const hint = useMatch[1]!.toLowerCase()
-			const map: Record<string, ProviderId> = {
-				kilo: 'kilo',
-				gemini: 'gemini',
-				copilot: 'copilot',
-				claude: 'copilot',
-				opencode: 'opencode',
-				mini: 'opencode',
-			}
-			const pid = map[hint]
-			if (pid) {
-				const prefs = this.state.preferences
-				const overrides = {...(prefs.taskOverrides ?? {})}
-				// Override ALL task types to use this provider for this session.
-				;(
-					[
-						'quick',
-						'code',
-						'dev-complex',
-						'analysis',
-						'writing',
-						'creative',
-						'factual',
-					] as TaskType[]
-				).forEach(t => {
-					overrides[t] = pid
-				})
-				this.setState({
-					...this.state,
-					preferences: {...prefs, taskOverrides: overrides},
-				})
-				await this.sendReply(
-					msg,
-					`✅ Provider set to <b>${pid}</b> for all tasks.`,
-				)
-			} else {
-				await this.sendReply(
-					msg,
-					`❓ Unknown provider. Try: kilo, gemini, copilot, claude, opencode`,
-				)
-			}
+			await this.handleProviderCommand(msg, useMatch[1])
+			return true
+		}
+
+		// /use with no args — show provider info
+		if (lower === '/use') {
+			await this.handleProviderCommand(msg, undefined)
 			return true
 		}
 

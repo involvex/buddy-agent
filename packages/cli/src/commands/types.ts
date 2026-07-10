@@ -24,9 +24,7 @@ export interface CliCommandContext {
 }
 
 export type CliCommandResult =
-	| void
-	| {type: 'handled'}
-	| {type: 'send'; text: string}
+	void | {type: 'handled'} | {type: 'send'; text: string}
 
 export interface CliCommand {
 	name: string

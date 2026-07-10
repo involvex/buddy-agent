@@ -115,7 +115,7 @@ declare abstract class WorkerGlobalScope extends EventTarget<WorkerGlobalScopeEv
  * [MDN Reference](https://developer.mozilla.org/docs/Web/API/console)
  */
 interface Console {
-	'assert'(condition?: boolean, ...data: any[]): void
+	assert(condition?: boolean, ...data: any[]): void
 	/**
 	 * The **`console.clear()`** static method clears the console if possible.
 	 *
@@ -248,13 +248,7 @@ declare namespace WebAssembly {
 		constructor(message?: string)
 	}
 	type ValueType =
-		| 'anyfunc'
-		| 'externref'
-		| 'f32'
-		| 'f64'
-		| 'i32'
-		| 'i64'
-		| 'v128'
+		'anyfunc' | 'externref' | 'f32' | 'f64' | 'i32' | 'i64' | 'v128'
 	interface GlobalDescriptor {
 		value: ValueType
 		mutable?: boolean
@@ -643,15 +637,7 @@ interface DurableObjectNamespaceNewUniqueIdOptions {
 	jurisdiction?: DurableObjectJurisdiction
 }
 type DurableObjectLocationHint =
-	| 'wnam'
-	| 'enam'
-	| 'sam'
-	| 'weur'
-	| 'eeur'
-	| 'apac'
-	| 'oc'
-	| 'afr'
-	| 'me'
+	'wnam' | 'enam' | 'sam' | 'weur' | 'eeur' | 'apac' | 'oc' | 'afr' | 'me'
 type DurableObjectRoutingMode = 'primary-only'
 interface DurableObjectNamespaceGetDurableObjectOptions {
 	locationHint?: DurableObjectLocationHint
@@ -918,8 +904,7 @@ interface EventListenerObject<EventType extends Event = Event> {
 	handleEvent(event: EventType): void
 }
 type EventListenerOrEventListenerObject<EventType extends Event = Event> =
-	| EventListener<EventType>
-	| EventListenerObject<EventType>
+	EventListener<EventType> | EventListenerObject<EventType>
 /**
  * The **`EventTarget`** interface is implemented by objects that can receive events and may have listeners for them.
  *
@@ -2043,8 +2028,7 @@ interface ResponseInit {
 	encodeBody?: 'automatic' | 'manual'
 }
 type RequestInfo<CfHostMetadata = unknown, Cf = CfProperties<CfHostMetadata>> =
-	| Request<CfHostMetadata, Cf>
-	| string
+	Request<CfHostMetadata, Cf> | string
 /**
  * The **`Request`** interface of the Fetch API represents a resource request.
  *
@@ -2382,12 +2366,7 @@ declare abstract class R2Bucket {
 	put(
 		key: string,
 		value:
-			| ReadableStream
-			| ArrayBuffer
-			| ArrayBufferView
-			| string
-			| null
-			| Blob,
+			ReadableStream | ArrayBuffer | ArrayBufferView | string | null | Blob,
 		options?: R2PutOptions & {
 			onlyIf: R2Conditional | Headers
 		},
@@ -2395,12 +2374,7 @@ declare abstract class R2Bucket {
 	put(
 		key: string,
 		value:
-			| ReadableStream
-			| ArrayBuffer
-			| ArrayBufferView
-			| string
-			| null
-			| Blob,
+			ReadableStream | ArrayBuffer | ArrayBufferView | string | null | Blob,
 		options?: R2PutOptions,
 	): Promise<R2Object>
 	createMultipartUpload(
@@ -4113,12 +4087,7 @@ type AiSearchItemInfo = {
 	id: string
 	key: string
 	status:
-		| 'completed'
-		| 'error'
-		| 'skipped'
-		| 'queued'
-		| 'processing'
-		| 'outdated'
+		'completed' | 'error' | 'skipped' | 'queued' | 'processing' | 'outdated'
 	metadata?: Record<string, unknown>
 	[key: string]: unknown
 }
@@ -4545,11 +4514,7 @@ declare abstract class BaseAiTextEmbeddings {
 }
 type RoleScopedChatInput = {
 	role:
-		| 'user'
-		| 'assistant'
-		| 'system'
-		| 'tool'
-		| (string & NonNullable<unknown>)
+		'user' | 'assistant' | 'system' | 'tool' | (string & NonNullable<unknown>)
 	content: string
 	name?: string
 }
@@ -4743,8 +4708,7 @@ type ChatCompletionCustomToolTextFormat = {
 	type: 'text'
 }
 type ChatCompletionCustomToolFormat =
-	| ChatCompletionCustomToolTextFormat
-	| ChatCompletionCustomToolGrammarFormat
+	ChatCompletionCustomToolTextFormat | ChatCompletionCustomToolGrammarFormat
 type ChatCompletionCustomTool = {
 	type: 'custom'
 	custom: {
@@ -4772,8 +4736,7 @@ type ChatCompletionMessageCustomToolCall = {
 	}
 }
 type ChatCompletionMessageToolCall =
-	| ChatCompletionMessageFunctionToolCall
-	| ChatCompletionMessageCustomToolCall
+	ChatCompletionMessageFunctionToolCall | ChatCompletionMessageCustomToolCall
 type ChatCompletionToolChoiceFunction = {
 	type: 'function'
 	function: {
@@ -5052,11 +5015,7 @@ type ChatCompletionChoice = {
 	index: number
 	message: ChatCompletionResponseMessage
 	finish_reason:
-		| 'stop'
-		| 'length'
-		| 'tool_calls'
-		| 'content_filter'
-		| 'function_call'
+		'stop' | 'length' | 'tool_calls' | 'content_filter' | 'function_call'
 	logprobs: ChatCompletionLogprobs | null
 }
 type ChatCompletionsPromptInput = {
@@ -5254,8 +5213,7 @@ type ResponseFunctionCallArgumentsDoneEvent = {
 	type: 'response.function_call_arguments.done'
 }
 type ResponseFunctionCallOutputItem =
-	| ResponseInputTextContent
-	| ResponseInputImageContent
+	ResponseInputTextContent | ResponseInputImageContent
 type ResponseFunctionCallOutputItemList = Array<ResponseFunctionCallOutputItem>
 type ResponseFunctionToolCall = {
 	arguments: string
@@ -5276,8 +5234,7 @@ type ResponseFunctionToolCallOutputItem = {
 	status?: 'in_progress' | 'completed' | 'incomplete'
 }
 type ResponseIncludable =
-	| 'message.input_image.image_url'
-	| 'message.output_text.logprobs'
+	'message.input_image.image_url' | 'message.output_text.logprobs'
 type ResponseIncompleteEvent = {
 	response: Response
 	sequence_number: number
@@ -5343,9 +5300,7 @@ type ResponseItem =
 	| ResponseFunctionToolCallItem
 	| ResponseFunctionToolCallOutputItem
 type ResponseOutputItem =
-	| ResponseOutputMessage
-	| ResponseFunctionToolCall
-	| ResponseReasoningItem
+	ResponseOutputMessage | ResponseFunctionToolCall | ResponseReasoningItem
 type ResponseOutputItemAddedEvent = {
 	item: ResponseOutputItem
 	output_index: number
@@ -5423,12 +5378,7 @@ type ResponseRefusalDoneEvent = {
 	type: 'response.refusal.done'
 }
 type ResponseStatus =
-	| 'completed'
-	| 'failed'
-	| 'in_progress'
-	| 'cancelled'
-	| 'queued'
-	| 'incomplete'
+	'completed' | 'failed' | 'in_progress' | 'cancelled' | 'queued' | 'incomplete'
 type ResponseStreamEvent =
 	| ResponseCompletedEvent
 	| ResponseCreatedEvent
@@ -6979,8 +6929,7 @@ declare abstract class Base_Ai_Cf_Qwen_Qwen2_5_Coder_32B_Instruct {
 	postProcessedOutputs: Ai_Cf_Qwen_Qwen2_5_Coder_32B_Instruct_Output
 }
 type Ai_Cf_Qwen_Qwq_32B_Input =
-	| Ai_Cf_Qwen_Qwq_32B_Prompt
-	| Ai_Cf_Qwen_Qwq_32B_Messages
+	Ai_Cf_Qwen_Qwq_32B_Prompt | Ai_Cf_Qwen_Qwq_32B_Messages
 interface Ai_Cf_Qwen_Qwq_32B_Prompt {
 	/**
 	 * The input text prompt for the model to generate a response.
@@ -7527,8 +7476,7 @@ declare abstract class Base_Ai_Cf_Mistralai_Mistral_Small_3_1_24B_Instruct {
 	postProcessedOutputs: Ai_Cf_Mistralai_Mistral_Small_3_1_24B_Instruct_Output
 }
 type Ai_Cf_Google_Gemma_3_12B_It_Input =
-	| Ai_Cf_Google_Gemma_3_12B_It_Prompt
-	| Ai_Cf_Google_Gemma_3_12B_It_Messages
+	Ai_Cf_Google_Gemma_3_12B_It_Prompt | Ai_Cf_Google_Gemma_3_12B_It_Messages
 interface Ai_Cf_Google_Gemma_3_12B_It_Prompt {
 	/**
 	 * The input text prompt for the model to generate a response.
@@ -10067,11 +10015,7 @@ interface Ai_Cf_Deepgram_Flux_Output {
 	 * The type of event being reported.
 	 */
 	event?:
-		| 'Update'
-		| 'StartOfTurn'
-		| 'EagerEndOfTurn'
-		| 'TurnResumed'
-		| 'EndOfTurn'
+		'Update' | 'StartOfTurn' | 'EagerEndOfTurn' | 'TurnResumed' | 'EndOfTurn'
 	/**
 	 * The index of the current turn
 	 */
@@ -10570,8 +10514,7 @@ type AIGatewayProviders =
 	| 'adobe-firefly'
 type AIGatewayHeaders = {
 	'cf-aig-metadata':
-		| Record<string, number | string | boolean | null | bigint>
-		| string
+		Record<string, number | string | boolean | null | bigint> | string
 	'cf-aig-custom-cost':
 		| {
 				per_token_in?: number
@@ -11808,8 +11751,7 @@ declare type Iso3166Alpha2Code =
 /** The 2-letter continent codes Cloudflare uses */
 declare type ContinentCode = 'AF' | 'AN' | 'AS' | 'EU' | 'NA' | 'OC' | 'SA'
 type CfProperties<HostMetadata = unknown> =
-	| IncomingRequestCfProperties<HostMetadata>
-	| RequestInitCfProperties
+	IncomingRequestCfProperties<HostMetadata> | RequestInitCfProperties
 interface D1Meta {
 	duration: number
 	size_after: number
@@ -12611,9 +12553,7 @@ declare namespace Rpc {
 		[__WORKFLOW_ENTRYPOINT_BRAND]: never
 	}
 	export type EntrypointBranded =
-		| WorkerEntrypointBranded
-		| DurableObjectBranded
-		| WorkflowEntrypointBranded
+		WorkerEntrypointBranded | DurableObjectBranded | WorkflowEntrypointBranded
 	// Types that can be used through `Stub`s
 	export type Stubable = RpcTargetBranded | ((...args: any[]) => any)
 	// Types that can be passed over RPC
@@ -12797,8 +12737,7 @@ declare namespace CloudflareWorkersModule {
 		tailStream?(
 			event: TailStream.TailEvent<TailStream.Onset>,
 		):
-			| TailStream.TailEventHandlerType
-			| Promise<TailStream.TailEventHandlerType>
+			TailStream.TailEventHandlerType | Promise<TailStream.TailEventHandlerType>
 		test?(controller: TestController): void | Promise<void>
 		trace?(traces: TraceItem[]): void | Promise<void>
 	}
@@ -12825,16 +12764,9 @@ declare namespace CloudflareWorkersModule {
 		webSocketError?(ws: WebSocket, error: unknown): void | Promise<void>
 	}
 	export type WorkflowDurationLabel =
-		| 'second'
-		| 'minute'
-		| 'hour'
-		| 'day'
-		| 'week'
-		| 'month'
-		| 'year'
+		'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
 	export type WorkflowSleepDuration =
-		| `${number} ${WorkflowDurationLabel}${'s' | ''}`
-		| number
+		`${number} ${WorkflowDurationLabel}${'s' | ''}` | number
 	export type WorkflowDelayDuration = WorkflowSleepDuration
 	export type WorkflowTimeoutDuration = WorkflowSleepDuration
 	export type WorkflowRetentionDuration = WorkflowSleepDuration
@@ -13520,11 +13452,7 @@ type StreamDownloadGetResponse = {
 	default?: StreamDownload
 }
 type StreamWatermarkPosition =
-	| 'upperRight'
-	| 'upperLeft'
-	| 'lowerLeft'
-	| 'lowerRight'
-	| 'center'
+	'upperRight' | 'upperLeft' | 'lowerLeft' | 'lowerRight' | 'center'
 type StreamWatermark = {
 	/**
 	 * The unique identifier for a watermark profile.
@@ -13977,8 +13905,7 @@ type VectorizeVectorMetadataValue = string | number | boolean | string[]
  * Additional information to associate with a vector.
  */
 type VectorizeVectorMetadata =
-	| VectorizeVectorMetadataValue
-	| Record<string, VectorizeVectorMetadataValue>
+	VectorizeVectorMetadataValue | Record<string, VectorizeVectorMetadataValue>
 type VectorFloatArray = Float32Array | Float64Array
 interface VectorizeError {
 	code?: number
@@ -13990,12 +13917,7 @@ interface VectorizeError {
  * This list is expected to grow as support for more operations are released.
  */
 type VectorizeVectorMetadataFilterOp =
-	| '$eq'
-	| '$ne'
-	| '$lt'
-	| '$lte'
-	| '$gt'
-	| '$gte'
+	'$eq' | '$ne' | '$lt' | '$lte' | '$gt' | '$gte'
 type VectorizeVectorMetadataFilterCollectionOp = '$in' | '$nin'
 /**
  * Filter criteria for vector metadata used to limit the retrieved query result set.
@@ -14318,16 +14240,9 @@ declare abstract class Workflow<PARAMS = unknown> {
 	): Promise<WorkflowInstance[]>
 }
 type WorkflowDurationLabel =
-	| 'second'
-	| 'minute'
-	| 'hour'
-	| 'day'
-	| 'week'
-	| 'month'
-	| 'year'
+	'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year'
 type WorkflowSleepDuration =
-	| `${number} ${WorkflowDurationLabel}${'s' | ''}`
-	| number
+	`${number} ${WorkflowDurationLabel}${'s' | ''}` | number
 type WorkflowRetentionDuration = WorkflowSleepDuration
 interface WorkflowInstanceCreateOptions<PARAMS = unknown> {
 	/**

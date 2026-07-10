@@ -14,14 +14,14 @@
 	"dependencies": {
 		"@types/clear": "0.1.4",
 		"clear": "0.1.0",
-		"ink": "^7.0.2",
+		"ink": "^7.1.0",
 		"ink-text-input": "^6.0.0",
-		"react": "^19.2.6"
+		"react": "^19.2.7"
 	},
 	"devDependencies": {
 		"@tsconfig/bun": "latest",
 		"@types/node": "25.6.0",
-		"@types/react": "^19.2.14",
+		"@types/react": "^19.2.17",
 		"typescript": "^6.0.3"
 	}
 }

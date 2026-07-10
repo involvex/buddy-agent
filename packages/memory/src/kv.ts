@@ -54,6 +54,13 @@ export async function appendToSession(
 	await setSession(kv, convId, existing, ttl)
 }
 
+export async function clearSession(
+	kv: KVNamespace,
+	convId: string,
+): Promise<void> {
+	await kv.delete(`session:${convId}`)
+}
+
 // ─── Rate limiting ────────────────────────────────────────────────────────────
 
 const RATE_LIMIT_TTL = 120 // 2 minutes (covers current + previous minute)

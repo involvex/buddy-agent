@@ -17,13 +17,14 @@ export class KiloProvider implements ProviderAdapter {
 
 	async call(opts: ProviderCallOptions): Promise<ProviderResponse> {
 		const start = Date.now()
+		const model = opts.model ?? DEFAULT_MODEL
 
 		const messages: ChatMessage[] = opts.systemPrompt
 			? [{role: 'system', content: opts.systemPrompt}, ...opts.messages]
 			: opts.messages
 
 		const body = {
-			model: DEFAULT_MODEL,
+			model,
 			messages,
 			max_tokens: opts.maxTokens ?? 2048,
 			temperature: opts.temperature ?? 0.7,
@@ -51,7 +52,7 @@ export class KiloProvider implements ProviderAdapter {
 		return {
 			content,
 			provider: 'kilo',
-			model: DEFAULT_MODEL,
+			model,
 			tokensInput: data.usage?.prompt_tokens,
 			tokensOutput: data.usage?.completion_tokens,
 			latencyMs: Date.now() - start,
