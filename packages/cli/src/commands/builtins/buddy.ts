@@ -27,7 +27,7 @@ export const buddyCommands: CliCommand[] = [
 	},
 	{
 		name: 'use',
-		description: 'Switch AI provider (kilo, gemini, copilot, opencode)',
+		description: 'Switch AI provider (kilo, gemini, copilot, opencode, nvidia)',
 		scope: 'passthrough',
 		usage: '/use <provider>',
 	},

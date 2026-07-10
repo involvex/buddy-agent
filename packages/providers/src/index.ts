@@ -8,11 +8,18 @@ import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 import {ProviderError, logger} from '@buddy/shared'
 import {OpencodeProvider} from './opencode.js'
 import {CopilotProvider} from './copilot.js'
+import {NvidiaProvider} from './nvidia.js'
 import {GeminiProvider} from './gemini.js'
 import {KiloProvider} from './kilo.js'
 
 export type {ProviderAdapter, ProviderCallOptions}
-export {KiloProvider, GeminiProvider, CopilotProvider, OpencodeProvider}
+export {
+	KiloProvider,
+	GeminiProvider,
+	CopilotProvider,
+	OpencodeProvider,
+	NvidiaProvider,
+}
 
 // ─── Routing matrix ────────────────────────────────────────────────────────
 
@@ -63,6 +70,7 @@ function parseRoutingEnvVar(taskType: TaskType): RouteEntry[] | null {
 		if (p === 'kilo') entries.push({provider: 'kilo'})
 		else if (p === 'gemini') entries.push({provider: 'gemini'})
 		else if (p === 'opencode') entries.push({provider: 'opencode'})
+		else if (p === 'nvidia') entries.push({provider: 'nvidia'})
 		else if (p.startsWith('copilot')) {
 			const model = p.replace('copilot:', '').trim() || 'gpt-4o'
 			entries.push({provider: 'copilot', model})
@@ -95,7 +103,9 @@ function buildRoutingMatrix(): Record<TaskType, RouteEntry[]> {
 		ProviderId | undefined
 	if (
 		defaultProvider &&
-		['kilo', 'gemini', 'copilot', 'opencode'].includes(defaultProvider)
+		['kilo', 'gemini', 'copilot', 'opencode', 'nvidia'].includes(
+			defaultProvider,
+		)
 	) {
 		for (const task of taskTypes) {
 			const existing = matrix[task]
@@ -131,6 +141,7 @@ function buildRegistry(cfg: ProviderConfig): Map<string, ProviderAdapter> {
 		'opencode',
 		new OpencodeProvider(cfg.opencodeApiKey, cfg.opencodeBaseUrl),
 	)
+	reg.set('nvidia', new NvidiaProvider(cfg.nvidiaApiKey))
 	return reg
 }
 

@@ -9,7 +9,7 @@ export type TaskType =
 	| 'creative'
 	| 'factual'
 
-export type ProviderId = 'kilo' | 'gemini' | 'copilot' | 'opencode'
+export type ProviderId = 'kilo' | 'gemini' | 'copilot' | 'opencode' | 'nvidia'
 
 export type CopilotModel =
 	'gpt-4o' | 'gpt-5.1-mini' | 'github/claude-sonnet-4.6'
@@ -72,6 +72,7 @@ export interface ProviderConfig {
 	ghToken: string
 	opencodeApiKey: string
 	opencodeBaseUrl?: string // defaults to https://api.opencode.dev/v1 if not set
+	nvidiaApiKey: string
 	searchApiKey?: string // Tavily API key for web search (primary)
 	exaApiKey?: string // Exa API key for web search (fallback)
 }

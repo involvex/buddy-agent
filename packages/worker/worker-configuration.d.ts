@@ -18,6 +18,7 @@ declare namespace Cloudflare {
 		KILO_API_KEY: string
 		GEMiNI_API_KEY: string
 		OPENCODE_API_KEY: string
+		NVIDIA_API_KEY: string
 		GH_TOKEN: string
 		SUPERMEMORY_API_KEY: string
 		SUPABASE_API_KEY: string

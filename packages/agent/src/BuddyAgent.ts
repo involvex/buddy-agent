@@ -47,6 +47,7 @@ export interface Env {
 	GH_TOKEN: string
 	OPENCODE_API_KEY: string
 	OPENCODE_BASE_URL?: string
+	NVIDIA_API_KEY: string
 
 	// Web search (optional — enables /search command and auto-search)
 	TAVILY_API_KEY?: string
@@ -610,6 +611,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 		claude: 'copilot',
 		opencode: 'opencode',
 		mini: 'opencode',
+		nvidia: 'nvidia',
 	}
 
 	private getEffectiveProvider(): ProviderId | null {
@@ -660,7 +662,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				current && model ? `\nCurrent model: <b>${model}</b>` : ''
 			await this.sendReply(
 				msg,
-				`${providerLine}${modelLine}\n\nTo change: /provider &lt;name&gt;\nOptions: kilo, gemini, copilot, claude, opencode`,
+				`${providerLine}${modelLine}\n\nTo change: /provider &lt;name&gt;\nOptions: kilo, gemini, copilot, claude, opencode, nvidia`,
 			)
 			return
 		}
@@ -675,7 +677,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 		} else {
 			await this.sendReply(
 				msg,
-				`❓ Unknown provider. Try: kilo, gemini, copilot, claude, opencode`,
+				`❓ Unknown provider. Try: kilo, gemini, copilot, claude, opencode, nvidia`,
 			)
 		}
 	}
@@ -1177,6 +1179,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			ghToken: this.env.GH_TOKEN,
 			opencodeApiKey: this.env.OPENCODE_API_KEY,
 			opencodeBaseUrl: this.env.OPENCODE_BASE_URL,
+			nvidiaApiKey: this.env.NVIDIA_API_KEY,
 			searchApiKey: this.env.TAVILY_API_KEY,
 			exaApiKey: this.env.EXA_API_KEY,
 		}

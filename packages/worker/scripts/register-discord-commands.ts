@@ -206,6 +206,7 @@ const commands: Command[] = [
 						value: 'copilot',
 					},
 					{name: 'opencode (OpenCode)', value: 'opencode'},
+					{name: 'nvidia (NVIDIA NIM)', value: 'nvidia'},
 				],
 			},
 		],

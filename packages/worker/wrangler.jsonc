@@ -69,6 +69,7 @@
 	//   wrangler secret put GH_TOKEN
 	//   wrangler secret put OPENCODE_API_KEY
 	//   wrangler secret put OPENCODE_BASE_URL        (optional)
+	//   wrangler secret put NVIDIA_API_KEY
 	//   wrangler secret put SUPERMEMORY_API_KEY
 	// Web search secrets (optional — enables /search and auto-search):
 	//   wrangler secret put TAVILY_API_KEY           (Tavily AI search — primary, free 1000 req/month)
