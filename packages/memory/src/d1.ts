@@ -228,6 +228,45 @@ export async function getUserFacts(
 	return results
 }
 
+export async function deleteUserFact(
+	db: D1Database,
+	userId: string,
+	factId: string,
+): Promise<boolean> {
+	const result = await db
+		.prepare(`DELETE FROM user_facts WHERE id = ?1 AND user_id = ?2`)
+		.bind(factId, userId)
+		.run()
+	return Number(result.meta.changes) > 0
+}
+
+export interface D1UsageStat {
+	id: string
+	user_id: string
+	provider: string
+	model: string
+	task_type: string
+	tokens_in: number
+	tokens_out: number
+	date_bucket: string
+	request_count: number
+}
+
+export async function getUsageStats(
+	db: D1Database,
+	userId: string,
+	limit = 50,
+): Promise<D1UsageStat[]> {
+	const {results} = await db
+		.prepare(
+			`SELECT * FROM usage_stats WHERE user_id = ?1
+       ORDER BY date_bucket DESC, request_count DESC LIMIT ?2`,
+		)
+		.bind(userId, limit)
+		.all<D1UsageStat>()
+	return results
+}
+
 // ─── Usage stats ──────────────────────────────────────────────────────────────
 
 export async function upsertUsageStat(

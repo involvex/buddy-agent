@@ -26,6 +26,72 @@ export const buddyCommands: CliCommand[] = [
 		usage: '/model [model]',
 	},
 	{
+		name: 'models',
+		description: 'Fetch live model list from worker /api/models',
+		scope: 'local',
+		usage: '/models [provider]',
+		async execute({args, addMessage, config}) {
+			const provider = args.trim().toLowerCase() || undefined
+			const path = provider
+				? `/api/models/${encodeURIComponent(provider)}`
+				: '/api/models'
+			const url = `${config.workerUrl.replace(/\/$/, '')}${path}`
+			try {
+				const response = await fetch(url, {
+					headers: {
+						Accept: 'application/json',
+						'x-cli-secret': config.secret,
+					},
+					signal: AbortSignal.timeout(15000),
+				})
+				if (!response.ok) {
+					addMessage({
+						role: 'buddy',
+						text: `Model fetch failed: HTTP ${response.status}`,
+					})
+					return
+				}
+				const data = (await response.json()) as
+					| {
+							providers?: {
+								provider: string
+								models: string[]
+								source: string
+							}[]
+					  }
+					| {provider: string; models: string[]; source: string}
+
+				if ('providers' in data && Array.isArray(data.providers)) {
+					const lines = data.providers.map(p => {
+						const sample = p.models.slice(0, 8).join(', ')
+						const more = p.models.length > 8 ? ` (+${p.models.length - 8})` : ''
+						return `◆ ${p.provider} [${p.source}]: ${sample}${more}`
+					})
+					addMessage({
+						role: 'buddy',
+						text: `Models (live):\n${lines.join('\n')}`,
+					})
+					return
+				}
+
+				if ('models' in data && Array.isArray(data.models)) {
+					addMessage({
+						role: 'buddy',
+						text: `Models for ${data.provider} [${data.source}]:\n${data.models.join(', ')}`,
+					})
+					return
+				}
+
+				addMessage({role: 'buddy', text: 'Unexpected /api/models response.'})
+			} catch (error) {
+				addMessage({
+					role: 'buddy',
+					text: `Model fetch error: ${toErrorMessage(error)}`,
+				})
+			}
+		},
+	},
+	{
 		name: 'use',
 		description: 'Switch AI provider (kilo, gemini, copilot, opencode, nvidia)',
 		scope: 'passthrough',

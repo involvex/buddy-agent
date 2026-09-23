@@ -1,0 +1,33 @@
+{
+  "name": "@buddy/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Android client for BuddyAgent (OpenClaw-lite)",
+  "main": "index.ts",
+  "scripts": {
+    "android": "expo run:android",
+    "start": "expo start",
+    "typecheck": "tsc --noEmit",
+    "ios": "expo run:ios"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "2.1.2",
+    "@react-navigation/bottom-tabs": "7.3.10",
+    "@react-navigation/native": "7.1.6",
+    "expo": "~52.0.47",
+    "expo-file-system": "~18.0.12",
+    "expo-status-bar": "~2.0.1",
+    "react": "18.3.1",
+    "react-native": "0.76.9",
+    "react-native-safe-area-context": "4.12.0",
+    "react-native-screens": "~4.4.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.26.0",
+    "@types/react": "~18.3.12",
+    "typescript": "~5.8.3"
+  },
+  "optionalDependencies": {
+    "llama.rn": "^0.5.11"
+  }
+}

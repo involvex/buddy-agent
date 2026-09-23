@@ -1,5 +1,6 @@
 import type {ChatMessage, ProviderResponse} from '@buddy/shared'
 import {ProviderError} from '@buddy/shared'
+import {fetchOpenAICompatibleModels} from './openai-models.js'
 import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 const BASE_URL = 'https://integrate.api.nvidia.com/v1'
@@ -14,6 +15,10 @@ export class NvidiaProvider implements ProviderAdapter {
 	readonly id = 'nvidia'
 
 	constructor(private readonly apiKey: string) {}
+
+	async listModels(): Promise<string[]> {
+		return fetchOpenAICompatibleModels(BASE_URL, this.apiKey)
+	}
 
 	async call(opts: ProviderCallOptions): Promise<ProviderResponse> {
 		const start = Date.now()

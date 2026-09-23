@@ -36,6 +36,8 @@ bun run format
 | Command                                         | Description                       |
 | ----------------------------------------------- | --------------------------------- |
 | `bun run start:cli`                             | Start the Buddy CLI               |
+| `bun run start:ui`                              | Build/serve WebUI (`buddy-agent ui`) |
+| `bun run start:mobile`                          | Start Expo Android app            |
 | `bun run typecheck`                             | Run type checking on all packages |
 | `bun run format`                                | Format code with Prettier         |
 | `bun run --filter @buddy/worker dev`            | Start development server          |
@@ -49,10 +51,12 @@ bun run format
 ```
 packages/
 ├── cli/             # Terminal UI client with local slash commands
+├── webui/           # Browser UI (hacker theme); `buddy-agent ui`
+├── mobile/          # Expo Android client (chat, memories, models, local LLM)
 ├── agent/           # BuddyAgent Durable Object (Agents SDK)
-├── worker/          # Cloudflare Worker entry point
+├── worker/          # Cloudflare Worker entry point (+ /api/models, /api/memories)
 ├── memory/          # Memory storage (KV + D1 + Supermemory)
-├── providers/       # AI provider adapters (Kilo, Gemini, Copilot, OpenCode)
+├── providers/       # AI provider adapters + live model discovery
 ├── platforms/       # Platform integrations (Telegram, Discord, Slack, WhatsApp)
 ├── shared/          # Shared types, errors, utilities
 └── telegram-notify/ # Telegram notification service

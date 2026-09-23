@@ -13,12 +13,14 @@
 	},
 	"dependencies": {
 		"@buddy/agent": "*",
+		"@buddy/memory": "*",
 		"@buddy/platforms": "*",
+		"@buddy/providers": "*",
 		"@buddy/shared": "*",
-		"agents": "^0.17.3"
+		"agents": "0.17.4"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^4.20260702.1",
+		"@cloudflare/workers-types": "4.20260702.1",
 		"wrangler": "4.110.0"
 	}
 }

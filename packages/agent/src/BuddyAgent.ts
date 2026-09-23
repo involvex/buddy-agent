@@ -10,7 +10,11 @@ import {
 	upsertUsageStat as upsertUsageStatD1,
 	upsertUser,
 } from '@buddy/memory'
-import {callProvider} from '@buddy/providers'
+import {
+	callProvider,
+	discoverProviderModels,
+	isModelAllowed,
+} from '@buddy/providers'
 import type {
 	BuddyState,
 	IncomingMessage,
@@ -18,13 +22,7 @@ import type {
 	ProviderId,
 	TaskType,
 } from '@buddy/shared'
-import {
-	PROVIDER_MODELS,
-	getDefaultModel,
-	isValidModelForProvider,
-	logger,
-	sanitizeTelegramHtml,
-} from '@buddy/shared'
+import {getDefaultModel, logger, sanitizeTelegramHtml} from '@buddy/shared'
 import {Agent, type Connection, type WSMessage} from 'agents'
 import {
 	classifyTask,
@@ -759,26 +757,40 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			}
 
 			const modelHint = text.slice('/model'.length).trim()
+			const discovered = await discoverProviderModels(
+				provider,
+				this.buildProviderConfig(),
+				this.env.BUDDY_PROVIDER_STATUS,
+			)
+			const models = discovered.models
+
 			if (!modelHint) {
 				const current =
 					this.state.preferences.modelOverrides?.[provider] ??
 					getDefaultModel(provider)
-				const models = PROVIDER_MODELS[provider]
-				const lines = models.map(m =>
-					m === current ? `• <b>${m}</b> (current)` : `• ${m}`,
-				)
+				const lines = models
+					.slice(0, 40)
+					.map(m => (m === current ? `• <b>${m}</b> (current)` : `• ${m}`))
+				const more =
+					models.length > 40 ? `\n…and ${models.length - 40} more` : ''
+				const src =
+					discovered.source === 'fallback'
+						? ' (cached defaults)'
+						: discovered.source === 'mixed'
+							? ' (live + defaults)'
+							: ' (live)'
 				await this.sendReply(
 					msg,
-					`🤖 <b>Models for ${provider}:</b>\n\n${lines.join('\n')}\n\nTo change: /model &lt;name&gt;`,
+					`🤖 <b>Models for ${provider}</b>${src}:\n\n${lines.join('\n')}${more}\n\nTo change: /model &lt;name&gt;`,
 				)
 				return true
 			}
 
-			if (!isValidModelForProvider(provider, modelHint)) {
-				const models = PROVIDER_MODELS[provider].join(', ')
+			if (!isModelAllowed(provider, modelHint, models)) {
+				const sample = models.slice(0, 12).join(', ')
 				await this.sendReply(
 					msg,
-					`❓ Unknown model for <b>${provider}</b>.\nValid options: ${models}`,
+					`❓ Unknown model for <b>${provider}</b>.\nExamples: ${sample}${models.length > 12 ? ', …' : ''}`,
 				)
 				return true
 			}
@@ -796,7 +808,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			})
 			await this.sendReply(
 				msg,
-				`✅ Model set to <b>${modelHint}</b> for <b>${provider}</b>.`,
+				`✅ Model set to <b>${modelHint}</b> for provider <b>${provider}</b>.`,
 			)
 			return true
 		}

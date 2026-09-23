@@ -3,6 +3,7 @@ import {BuddyAgent} from '@buddy/agent'
 import {TelegramAdapter} from '@buddy/platforms'
 import type {IncomingMessage} from '@buddy/shared'
 import {getAgentByName} from 'agents'
+import {handleApiRoutes} from './api.js'
 
 export {BuddyAgent}
 
@@ -219,6 +220,10 @@ export default {
 				headers: {'Content-Type': 'application/json'},
 			})
 		}
+
+		// ── Secret-gated REST API (models, memories, usage) ─────────────────────
+		const apiResponse = await handleApiRoutes(request, env)
+		if (apiResponse) return apiResponse
 
 		// ── Telegram webhook ────────────────────────────────────────────────────
 		if (url.pathname === '/webhook/telegram' && request.method === 'POST') {

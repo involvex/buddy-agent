@@ -1,5 +1,6 @@
 import type {ChatMessage, CopilotModel, ProviderResponse} from '@buddy/shared'
 import {ProviderError} from '@buddy/shared'
+import {fetchOpenAICompatibleModels} from './openai-models.js'
 import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 const BASE_URL = 'https://api.githubcopilot.com'
@@ -16,6 +17,14 @@ export class CopilotProvider implements ProviderAdapter {
 		private readonly ghToken: string,
 		private readonly model: CopilotModel = 'gpt-4o',
 	) {}
+
+	async listModels(): Promise<string[]> {
+		return fetchOpenAICompatibleModels(BASE_URL, this.ghToken, {
+			'editor-version': 'vscode/1.85.0',
+			'editor-plugin-version': 'copilot-chat/0.12.0',
+			'Copilot-Integration-Id': 'vscode-chat',
+		})
+	}
 
 	async call(opts: ProviderCallOptions): Promise<ProviderResponse> {
 		const start = Date.now()

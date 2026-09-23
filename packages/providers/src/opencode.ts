@@ -1,5 +1,6 @@
 import type {ChatMessage, ProviderResponse} from '@buddy/shared'
 import {ProviderError} from '@buddy/shared'
+import {fetchOpenAICompatibleModels} from './openai-models.js'
 import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 // OpenCode exposes an OpenAI-compatible /chat/completions endpoint.
@@ -23,6 +24,10 @@ export class OpencodeProvider implements ProviderAdapter {
 		private readonly model: string = DEFAULT_MODEL,
 	) {
 		this.baseUrl = (baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, '')
+	}
+
+	async listModels(): Promise<string[]> {
+		return fetchOpenAICompatibleModels(this.baseUrl, this.apiKey)
 	}
 
 	async call(opts: ProviderCallOptions): Promise<ProviderResponse> {

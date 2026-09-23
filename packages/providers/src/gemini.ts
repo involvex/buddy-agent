@@ -13,6 +13,20 @@ export class GeminiProvider implements ProviderAdapter {
 		this.ai = new GoogleGenAI({apiKey})
 	}
 
+	async listModels(): Promise<string[]> {
+		try {
+			const pager = await this.ai.models.list({config: {pageSize: 100}})
+			const ids: string[] = []
+			for await (const m of pager) {
+				const name = m.name?.replace(/^models\//, '')
+				if (name) ids.push(name)
+			}
+			return [...new Set(ids)].sort((a, b) => a.localeCompare(b))
+		} catch {
+			return []
+		}
+	}
+
 	async call(opts: ProviderCallOptions): Promise<ProviderResponse> {
 		const start = Date.now()
 		const model = opts.model ?? DEFAULT_MODEL

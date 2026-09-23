@@ -43,7 +43,7 @@ export async function verifyDiscordRequest(
 	try {
 		const key = await crypto.subtle.importKey(
 			'raw',
-			hexToBytes(publicKey),
+			hexToBytes(publicKey) as unknown as ArrayBuffer,
 			{name: 'Ed25519', namedCurve: 'Ed25519'},
 			false,
 			['verify'],
@@ -52,7 +52,7 @@ export async function verifyDiscordRequest(
 		return crypto.subtle.verify(
 			'Ed25519',
 			key,
-			hexToBytes(signature),
+			hexToBytes(signature) as unknown as ArrayBuffer,
 			encoder.encode(timestamp + body),
 		)
 	} catch {

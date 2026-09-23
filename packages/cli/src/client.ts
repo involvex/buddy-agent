@@ -295,9 +295,9 @@ export class BuddyClient {
 			this.onStatus('connected')
 		})
 
-		this.ws.addEventListener('message', (event: MessageEvent) => {
+		this.ws.addEventListener('message', event => {
 			try {
-				const data = JSON.parse(event.data as string) as {
+				const data = JSON.parse(String(event.data)) as {
 					type: string
 					text?: string
 				}

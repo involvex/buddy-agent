@@ -375,8 +375,11 @@ async function tgPost(
 		headers: {'Content-Type': 'application/json'},
 		body: JSON.stringify(body),
 	})
-	const json: {ok: boolean; description?: string; result: unknown} =
-		await res.json()
+	const json = (await res.json()) as {
+		ok: boolean
+		description?: string
+		result: unknown
+	}
 	if (!json.ok)
 		throw new Error(`Telegram API error: ${json.description ?? method}`)
 	return json.result

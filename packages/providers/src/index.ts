@@ -13,6 +13,13 @@ import {OpencodeProvider} from './opencode.js'
 import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 export {
+	discoverAllModels,
+	discoverProviderModels,
+	isModelAllowed,
+	type DiscoveredModels,
+} from './discover.js'
+export {fetchOpenAICompatibleModels, mergeModelLists} from './openai-models.js'
+export {
 	CopilotProvider,
 	GeminiProvider,
 	KiloProvider,

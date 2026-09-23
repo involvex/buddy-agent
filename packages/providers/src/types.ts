@@ -14,4 +14,6 @@ export interface ProviderCallOptions {
 export interface ProviderAdapter {
 	readonly id: string
 	call(options: ProviderCallOptions): Promise<ProviderResponse>
+	/** Optional: fetch live model IDs from the provider endpoint. */
+	listModels?(): Promise<string[]>
 }
