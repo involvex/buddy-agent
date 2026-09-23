@@ -1,6 +1,6 @@
 import type {IncomingMessage, ProviderResponse} from '@buddy/shared'
-import type {PlatformAdapter} from '../types.js'
 import {logger} from '@buddy/shared'
+import type {PlatformAdapter} from '../types.js'
 
 // ─── Slack HMAC-SHA256 signature verification ─────────────────────────────
 

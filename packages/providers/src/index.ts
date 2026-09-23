@@ -1,25 +1,25 @@
 import type {
-	ProviderId,
 	ProviderConfig,
+	ProviderId,
 	ProviderResponse,
 	TaskType,
 } from '@buddy/shared'
-import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 import {ProviderError, logger} from '@buddy/shared'
-import {OpencodeProvider} from './opencode.js'
 import {CopilotProvider} from './copilot.js'
-import {NvidiaProvider} from './nvidia.js'
 import {GeminiProvider} from './gemini.js'
 import {KiloProvider} from './kilo.js'
+import {NvidiaProvider} from './nvidia.js'
+import {OpencodeProvider} from './opencode.js'
+import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
-export type {ProviderAdapter, ProviderCallOptions}
 export {
-	KiloProvider,
-	GeminiProvider,
 	CopilotProvider,
-	OpencodeProvider,
+	GeminiProvider,
+	KiloProvider,
 	NvidiaProvider,
+	OpencodeProvider,
 }
+export type {ProviderAdapter, ProviderCallOptions}
 
 // ─── Routing matrix ────────────────────────────────────────────────────────
 

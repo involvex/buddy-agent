@@ -1,6 +1,6 @@
-import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 import type {ChatMessage, ProviderResponse} from '@buddy/shared'
 import {ProviderError} from '@buddy/shared'
+import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 // OpenCode exposes an OpenAI-compatible /chat/completions endpoint.
 // Set OPENCODE_BASE_URL in your env to override the default.

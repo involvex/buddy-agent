@@ -1,7 +1,7 @@
-import type {IncomingMessage} from '@buddy/shared'
-import {TelegramAdapter} from '@buddy/platforms'
-import {BuddyAgent} from '@buddy/agent'
 import type {Env} from '@buddy/agent'
+import {BuddyAgent} from '@buddy/agent'
+import {TelegramAdapter} from '@buddy/platforms'
+import type {IncomingMessage} from '@buddy/shared'
 import {getAgentByName} from 'agents'
 
 export {BuddyAgent}

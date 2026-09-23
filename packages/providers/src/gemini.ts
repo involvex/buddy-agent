@@ -1,7 +1,7 @@
-import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 import type {ProviderResponse} from '@buddy/shared'
 import {ProviderError} from '@buddy/shared'
 import {GoogleGenAI} from '@google/genai'
+import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 const DEFAULT_MODEL = 'gemini-3-flash-preview'
 

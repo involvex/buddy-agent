@@ -1,5 +1,5 @@
-import type {ThemeName} from '../themes.js'
 import type {CliConfig} from '../config.js'
+import type {ThemeName} from '../themes.js'
 
 export type CliCommandScope = 'local' | 'passthrough'
 export type CliMessageRole = 'user' | 'buddy'

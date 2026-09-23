@@ -1,4 +1,4 @@
-import {totalmem, freemem, cpus} from 'os'
+import {cpus, freemem, totalmem} from 'os'
 
 export interface MemoryInfo {
 	used: number
@@ -131,4 +131,4 @@ export function getProgressBarColor(
 	return 'green'
 }
 
-export {formatBytes, createProgressBar}
+export {createProgressBar, formatBytes}

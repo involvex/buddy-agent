@@ -2,9 +2,9 @@ import {existsSync, readdirSync} from 'node:fs'
 import {extname, resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
+import {builtinCommands} from './builtins/index.js'
 import {CommandRegistry, normalizeCommandName} from './registry.js'
 import type {RegisteredCliCommand} from './types.js'
-import {builtinCommands} from './builtins/index.js'
 
 const SUPPORTED_EXTENSIONS = new Set([
 	'.ts',

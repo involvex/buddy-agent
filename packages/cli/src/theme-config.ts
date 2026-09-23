@@ -1,7 +1,7 @@
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'fs'
-import type {ThemeName} from './themes.js'
 import {homedir} from 'os'
 import {join} from 'path'
+import type {ThemeName} from './themes.js'
 
 const CONFIG_DIR = join(homedir(), '.buddy-agent')
 const THEME_FILE = join(CONFIG_DIR, 'theme.json')

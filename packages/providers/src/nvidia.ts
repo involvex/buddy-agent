@@ -1,6 +1,6 @@
-import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 import type {ChatMessage, ProviderResponse} from '@buddy/shared'
 import {ProviderError} from '@buddy/shared'
+import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 const BASE_URL = 'https://integrate.api.nvidia.com/v1'
 const DEFAULT_MODEL = 'minimaxai/minimax-m2.7'

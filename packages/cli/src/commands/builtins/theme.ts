@@ -1,6 +1,6 @@
+import {saveTheme} from '../../theme-config.js'
 import {getAvailableThemeNames, type ThemeName} from '../../themes.js'
 import type {CliCommand, CliCommandContext} from '../types.js'
-import {saveTheme} from '../../theme-config.js'
 
 function formatThemeList(currentTheme: ThemeName): string {
 	const themes = getAvailableThemeNames()

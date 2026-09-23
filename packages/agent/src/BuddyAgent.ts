@@ -1,22 +1,16 @@
 import {
 	SupermemoryClient,
-	upsertUser,
-	upsertConversation,
-	insertMessage,
-	upsertUsageStat as upsertUsageStatD1,
-	getSession,
 	appendToSession,
 	clearSession,
 	getRateCount,
+	getSession,
 	incrementRateCount,
+	insertMessage,
+	upsertConversation,
+	upsertUsageStat as upsertUsageStatD1,
+	upsertUser,
 } from '@buddy/memory'
-import {
-	PROVIDER_MODELS,
-	getDefaultModel,
-	isValidModelForProvider,
-	logger,
-	sanitizeTelegramHtml,
-} from '@buddy/shared'
+import {callProvider} from '@buddy/providers'
 import type {
 	BuddyState,
 	IncomingMessage,
@@ -25,18 +19,24 @@ import type {
 	TaskType,
 } from '@buddy/shared'
 import {
-	classifyTask,
-	needsWebSearch,
-	needsProductHuntSearch,
-} from './classifier.js'
+	PROVIDER_MODELS,
+	getDefaultModel,
+	isValidModelForProvider,
+	logger,
+	sanitizeTelegramHtml,
+} from '@buddy/shared'
 import {Agent, type Connection, type WSMessage} from 'agents'
-import type {ProductHuntPost} from './tools/productHunt.js'
-import type {WebSearchResult} from './tools/webSearch.js'
-import {productHuntSearch} from './tools/productHunt.js'
+import {
+	classifyTask,
+	needsProductHuntSearch,
+	needsWebSearch,
+} from './classifier.js'
 import type {ContextExtras} from './context.js'
-import {webSearch} from './tools/webSearch.js'
-import {callProvider} from '@buddy/providers'
 import {buildContext} from './context.js'
+import type {ProductHuntPost} from './tools/productHunt.js'
+import {productHuntSearch} from './tools/productHunt.js'
+import type {WebSearchResult} from './tools/webSearch.js'
+import {webSearch} from './tools/webSearch.js'
 
 // ─── Env binding types ────────────────────────────────────────────────────────
 

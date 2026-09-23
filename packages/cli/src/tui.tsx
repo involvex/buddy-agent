@@ -1,23 +1,23 @@
+import clear from 'clear'
+import {Box, Text, useApp, useInput} from 'ink'
+import TextInput from 'ink-text-input'
+import {type ReactElement, useCallback, useEffect, useState} from 'react'
 import {
 	BuddyClient,
 	type ChatMessage,
 	type ConnectionStatus,
-	type TelegramSyncStatus,
 	type TelegramMessage,
+	type TelegramSyncStatus,
 } from './client.js'
 import {
 	type CommandRegistry,
 	type RegisteredCliCommand,
 } from './commands/index.js'
-import {type ReactElement, useCallback, useEffect, useState} from 'react'
-import {getTheme, type Theme, type ThemeName} from './themes.js'
-import {expandFileReferences} from './file-resolver.js'
-import {Box, Text, useApp, useInput} from 'ink'
-import {loadTheme} from './theme-config.js'
-import {type CliConfig} from './config.js'
 import {Hud} from './components/hud.js'
-import TextInput from 'ink-text-input'
-import clear from 'clear'
+import {type CliConfig} from './config.js'
+import {expandFileReferences} from './file-resolver.js'
+import {loadTheme} from './theme-config.js'
+import {getTheme, type Theme, type ThemeName} from './themes.js'
 
 const SPINNER_FRAMES = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
 

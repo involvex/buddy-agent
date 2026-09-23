@@ -1,7 +1,7 @@
 import type {IncomingMessage, ProviderResponse} from '@buddy/shared'
 import {logger, sanitizeTelegramHtml} from '@buddy/shared'
-import {normalizeTelegramCommand} from './normalize.js'
 import type {PlatformAdapter} from '../types.js'
+import {normalizeTelegramCommand} from './normalize.js'
 
 // ─── Telegram update shape (minimal) ───────────────────────────────────────
 

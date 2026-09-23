@@ -1,6 +1,6 @@
 import type {ChatMessage, CopilotModel, ProviderResponse} from '@buddy/shared'
-import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 import {ProviderError} from '@buddy/shared'
+import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 const BASE_URL = 'https://api.githubcopilot.com'
 

@@ -1,4 +1,4 @@
-import {readFileSync, writeFileSync, existsSync, mkdirSync} from 'fs'
+import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'fs'
 import {homedir} from 'os'
 import {join} from 'path'
 

@@ -1,6 +1,6 @@
 import type {IncomingMessage, ProviderResponse} from '@buddy/shared'
-import type {PlatformAdapter} from '../types.js'
 import {logger} from '@buddy/shared'
+import type {PlatformAdapter} from '../types.js'
 
 // ─── Discord interaction shape (minimal) ──────────────────────────────────
 

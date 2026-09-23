@@ -1,12 +1,12 @@
+import {Box, Text} from 'ink'
+import type {ReactElement} from 'react'
+import {useEffect, useState} from 'react'
 import {
 	createProgressBar,
 	getSystemMetrics,
 	type SystemMetrics,
 } from '../metrics.js'
-import {useEffect, useState} from 'react'
 import type {Theme} from '../themes.js'
-import type {ReactElement} from 'react'
-import {Box, Text} from 'ink'
 
 interface HudProps {
 	theme: Theme

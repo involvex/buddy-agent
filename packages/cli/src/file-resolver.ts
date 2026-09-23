@@ -1,5 +1,5 @@
 import {readFileSync, statSync} from 'node:fs'
-import {resolve, extname} from 'node:path'
+import {extname, resolve} from 'node:path'
 
 export interface FileReference {
 	original: string

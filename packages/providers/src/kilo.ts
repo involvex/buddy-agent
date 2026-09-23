@@ -1,6 +1,6 @@
-import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 import type {ChatMessage, ProviderResponse} from '@buddy/shared'
 import {ProviderError} from '@buddy/shared'
+import type {ProviderAdapter, ProviderCallOptions} from './types.js'
 
 const BASE_URL = 'http://api.kilo.ai/api/gateway'
 const DEFAULT_MODEL = 'kilo-auto/free'

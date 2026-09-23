@@ -5,17 +5,17 @@
  * Runs as a CLI tool via `bun run src/notifier.ts <message> [flags]`
  */
 
+import {spawnSync} from 'child_process'
 import {
-	readFileSync,
-	writeFileSync,
-	mkdirSync,
 	appendFileSync,
 	existsSync,
+	mkdirSync,
 	readdirSync,
+	readFileSync,
 	statSync,
+	writeFileSync,
 } from 'fs'
-import {spawnSync} from 'child_process'
-import {join, extname} from 'path'
+import {extname, join} from 'path'
 
 // ---------------------------------------------------------------------------
 // Configuration

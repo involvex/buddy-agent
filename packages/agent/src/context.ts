@@ -1,7 +1,7 @@
+import type {SearchResult} from '@buddy/memory'
 import type {ChatMessage, IncomingMessage} from '@buddy/shared'
 import type {ProductHuntPost} from './tools/productHunt.js'
 import type {WebSearchResult} from './tools/webSearch.js'
-import type {SearchResult} from '@buddy/memory'
 
 export interface ContextWindow {
 	systemPrompt: string
