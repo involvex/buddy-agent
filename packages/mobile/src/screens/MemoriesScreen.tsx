@@ -1,18 +1,12 @@
 import React, {useCallback, useEffect, useState} from 'react'
-import {
-	Alert,
-	FlatList,
-	RefreshControl,
-	Text,
-	TextInput,
-	View,
-} from 'react-native'
+import {Alert, FlatList, RefreshControl, Text, View} from 'react-native'
 
 import {ApiError} from '../api'
 import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
+import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
-import {bodyStyle, colors, screenStyle, spacing} from '../theme'
+import {bodyStyle, colors, panelStyle, screenStyle, spacing} from '../theme'
 import type {D1UserFact} from '../types'
 
 export function MemoriesScreen(): React.JSX.Element {
@@ -84,20 +78,10 @@ export function MemoriesScreen(): React.JSX.Element {
 		<View style={screenStyle}>
 			<View style={{padding: spacing.md, gap: spacing.sm}}>
 				<DiamondLabel>{`user: ${effectiveUserId}`}</DiamondLabel>
-				<TextInput
+				<TerminalInput
 					value={query}
 					onChangeText={setQuery}
 					placeholder="search..."
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
 					onSubmitEditing={() => void load()}
 				/>
 				<TerminalButton
@@ -115,18 +99,16 @@ export function MemoriesScreen(): React.JSX.Element {
 					<RefreshControl
 						refreshing={loading}
 						onRefresh={() => void load()}
+						tintColor={colors.primary}
+						colors={[colors.primary]}
 					/>
 				}
 				contentContainerStyle={{padding: spacing.md, gap: spacing.sm}}
 				renderItem={({item}) => (
-					<View
-						style={{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.md,
-						}}
-					>
-						<Text style={[bodyStyle, {color: colors.yellow}]}>
+					<View style={panelStyle}>
+						<Text
+							style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}
+						>
 							[{item.category}] {item.key}
 						</Text>
 						<Text style={bodyStyle}>{item.value}</Text>
@@ -149,44 +131,33 @@ export function MemoriesScreen(): React.JSX.Element {
 			<View
 				style={{
 					padding: spacing.md,
-					borderTopWidth: 1,
-					borderColor: colors.border,
+					borderTopWidth: 2,
+					borderColor: colors.borderBright,
+					backgroundColor: colors.dimFill,
 					gap: spacing.sm,
 				}}
 			>
-				<Text style={[bodyStyle, {color: colors.cyan}]}>ADD</Text>
-				<TextInput
+				<Text style={[bodyStyle, {color: colors.cyan, fontWeight: '700'}]}>
+					ADD
+				</Text>
+				<TerminalInput
 					value={category}
 					onChangeText={setCategory}
 					placeholder="category"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{borderWidth: 1, borderColor: colors.border, padding: spacing.sm},
-					]}
 				/>
-				<TextInput
+				<TerminalInput
 					value={key}
 					onChangeText={setKey}
 					placeholder="key"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{borderWidth: 1, borderColor: colors.border, padding: spacing.sm},
-					]}
 				/>
-				<TextInput
+				<TerminalInput
 					value={value}
 					onChangeText={setValue}
 					placeholder="value"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{borderWidth: 1, borderColor: colors.border, padding: spacing.sm},
-					]}
 				/>
 				<TerminalButton
 					label="SAVE"
+					variant="active"
 					onPress={() => void create()}
 				/>
 			</View>

@@ -7,9 +7,18 @@ export const colors = {
 	yellow: '#FFD700',
 	red: '#FF4444',
 	text: '#00FF00',
-	textMuted: '#00AA00',
-	border: '#00FF33',
+	textMuted: '#007A00',
+	border: '#00AA22',
+	borderBright: '#00FF33',
 	surface: '#0A0A0A',
+	/** Selected / focused control fill */
+	activeFill: '#003B00',
+	/** Pressed control fill */
+	pressFill: '#005500',
+	/** Inactive tab / muted chip fill */
+	dimFill: '#0A120A',
+	/** Soft yellow wash for active tab */
+	activeYellowFill: '#2A2200',
 } as const
 
 export const radius = 0
@@ -43,6 +52,14 @@ export const panelStyle: ViewStyle = {
 	backgroundColor: colors.surface,
 	borderWidth: 1,
 	borderColor: colors.border,
+	borderRadius: radius,
+	padding: spacing.md,
+}
+
+export const panelActiveStyle: ViewStyle = {
+	backgroundColor: colors.activeFill,
+	borderWidth: 2,
+	borderColor: colors.yellow,
 	borderRadius: radius,
 	padding: spacing.md,
 }

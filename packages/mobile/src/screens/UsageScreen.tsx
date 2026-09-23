@@ -5,7 +5,7 @@ import {ApiError} from '../api'
 import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
 import {useApp} from '../context/AppContext'
-import {bodyStyle, colors, screenStyle, spacing} from '../theme'
+import {bodyStyle, colors, panelStyle, screenStyle, spacing} from '../theme'
 import type {D1UsageStat} from '../types'
 
 export function UsageScreen(): React.JSX.Element {
@@ -55,18 +55,16 @@ export function UsageScreen(): React.JSX.Element {
 					<RefreshControl
 						refreshing={loading}
 						onRefresh={() => void load()}
+						tintColor={colors.primary}
+						colors={[colors.primary]}
 					/>
 				}
 				contentContainerStyle={{padding: spacing.md, gap: spacing.sm}}
 				renderItem={({item}) => (
-					<View
-						style={{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.md,
-						}}
-					>
-						<Text style={[bodyStyle, {color: colors.yellow}]}>
+					<View style={panelStyle}>
+						<Text
+							style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}
+						>
 							{item.provider} / {item.model}
 						</Text>
 						<Text style={bodyStyle}>task: {item.task_type}</Text>

@@ -7,9 +7,24 @@
 		"userInterfaceStyle": "dark",
 		"scheme": "buddy-mobile",
 		"platforms": ["android"],
+		"icon": "./assets/icon.png",
 		"android": {
-			"package": "com.involvex.buddymobile"
+			"package": "com.involvex.buddymobile",
+			"adaptiveIcon": {
+				"foregroundImage": "./assets/adaptive-icon.png",
+				"backgroundColor": "#000000"
+			}
 		},
-		"plugins": []
+		"plugins": [
+			[
+				"expo-build-properties",
+				{
+					"android": {
+						"buildArchs": ["arm64-v8a"]
+					}
+				}
+			],
+			["./plugins/with-android-cmake", {"cmakeVersion": "3.31.6"}]
+		]
 	}
 }

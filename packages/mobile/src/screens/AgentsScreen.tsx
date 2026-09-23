@@ -1,11 +1,19 @@
 import React, {useState} from 'react'
-import {Alert, FlatList, Text, TextInput, View} from 'react-native'
+import {Alert, FlatList, Text, View} from 'react-native'
 
 import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
+import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
 import {cliUserId} from '../storage'
-import {bodyStyle, colors, screenStyle, spacing} from '../theme'
+import {
+	bodyStyle,
+	colors,
+	panelActiveStyle,
+	panelStyle,
+	screenStyle,
+	spacing,
+} from '../theme'
 
 export function AgentsScreen(): React.JSX.Element {
 	const {agents, setAgents, activeAgentId, setActiveAgentId} = useApp()
@@ -55,14 +63,21 @@ export function AgentsScreen(): React.JSX.Element {
 					const active = item.id === activeAgentId
 					return (
 						<View
-							style={{
-								borderWidth: 1,
-								borderColor: active ? colors.yellow : colors.border,
-								padding: spacing.md,
-								marginBottom: spacing.sm,
-							}}
+							style={[
+								active ? panelActiveStyle : panelStyle,
+								{marginBottom: spacing.sm},
+							]}
 						>
-							<Text style={[bodyStyle, {color: colors.yellow}]}>
+							<Text
+								style={[
+									bodyStyle,
+									{
+										color: active ? colors.yellow : colors.primary,
+										fontWeight: active ? '700' : '500',
+									},
+								]}
+							>
+								{active ? '◆ ' : ''}
 								{item.label}
 							</Text>
 							<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
@@ -77,6 +92,7 @@ export function AgentsScreen(): React.JSX.Element {
 							>
 								<TerminalButton
 									label={active ? 'ACTIVE' : 'SWITCH'}
+									variant={active ? 'active' : 'primary'}
 									disabled={active}
 									onPress={() => void setActiveAgentId(item.id)}
 								/>
@@ -92,35 +108,15 @@ export function AgentsScreen(): React.JSX.Element {
 			/>
 			<View style={{marginTop: spacing.lg, gap: spacing.sm}}>
 				<Text style={[bodyStyle, {color: colors.cyan}]}>NEW AGENT</Text>
-				<TextInput
+				<TerminalInput
 					value={label}
 					onChangeText={setLabel}
 					placeholder="label"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
 				/>
-				<TextInput
+				<TerminalInput
 					value={id}
 					onChangeText={setId}
 					placeholder="id (optional)"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
 				/>
 				<TerminalButton
 					label="CREATE"

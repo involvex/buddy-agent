@@ -4,12 +4,12 @@ import {
 	KeyboardAvoidingView,
 	Platform,
 	Text,
-	TextInput,
 	View,
 } from 'react-native'
 
 import {BuddyChatClient, type ChatMessage} from '../chat-client'
 import {TerminalButton} from '../components/TerminalButton'
+import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
 import {generateLocalReply} from '../local-llm'
 import {bodyStyle, colors, screenStyle, spacing} from '../theme'
@@ -27,6 +27,7 @@ export function ChatScreen(): React.JSX.Element {
 	const historyRef = useRef('')
 
 	const isLocal = settings.modelMode === 'local'
+	const canSend = input.trim().length > 0
 
 	useEffect(() => {
 		if (isLocal) {
@@ -98,6 +99,13 @@ export function ChatScreen(): React.JSX.Element {
 		clientRef.current?.send(text)
 	}, [input, isLocal])
 
+	const statusColor =
+		status === 'open' || status === 'local'
+			? colors.primary
+			: status.includes('configure') || status === 'error'
+				? colors.red
+				: colors.cyan
+
 	return (
 		<KeyboardAvoidingView
 			style={screenStyle}
@@ -106,71 +114,108 @@ export function ChatScreen(): React.JSX.Element {
 		>
 			<View
 				style={{
-					padding: spacing.sm,
-					borderBottomWidth: 1,
-					borderColor: colors.border,
+					paddingHorizontal: spacing.md,
+					paddingVertical: spacing.sm,
+					borderBottomWidth: 2,
+					borderColor: colors.borderBright,
+					backgroundColor: colors.dimFill,
+					flexDirection: 'row',
+					alignItems: 'center',
+					gap: spacing.sm,
 				}}
 			>
-				<Text style={[bodyStyle, {color: colors.cyan, fontSize: 11}]}>
-					agent:{effectiveUserId} | mode:{isLocal ? 'LOCAL' : 'WS'} | {status}
+				<View
+					style={{
+						width: 8,
+						height: 8,
+						backgroundColor: statusColor,
+					}}
+				/>
+				<Text
+					style={[bodyStyle, {color: colors.cyan, fontSize: 11, flex: 1}]}
+					numberOfLines={1}
+				>
+					{effectiveUserId} · {isLocal ? 'LOCAL' : 'WS'} · {status}
 				</Text>
 			</View>
 			<FlatList
 				data={messages}
 				keyExtractor={item => item.id}
 				contentContainerStyle={{padding: spacing.md, gap: spacing.sm}}
-				renderItem={({item}) => (
-					<View
-						style={{
-							borderLeftWidth: 2,
-							borderLeftColor:
-								item.role === 'user' ? colors.yellow : colors.primary,
-							paddingLeft: spacing.sm,
-						}}
+				ListEmptyComponent={
+					<Text
+						style={[
+							bodyStyle,
+							{color: colors.textMuted, marginTop: spacing.xl},
+						]}
 					>
-						<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 10}]}>
-							{item.role === 'user' ? 'YOU' : 'BUDDY'}
-						</Text>
-						<Text
-							style={[
-								bodyStyle,
-								{color: item.pending ? colors.textMuted : colors.text},
-							]}
+						{'>'} awaiting input_
+					</Text>
+				}
+				renderItem={({item}) => {
+					const isUser = item.role === 'user'
+					return (
+						<View
+							style={{
+								borderLeftWidth: 3,
+								borderLeftColor: isUser ? colors.yellow : colors.primary,
+								backgroundColor: isUser
+									? colors.activeYellowFill
+									: colors.activeFill,
+								paddingVertical: spacing.sm,
+								paddingHorizontal: spacing.sm,
+							}}
 						>
-							{item.text}
-						</Text>
-					</View>
-				)}
+							<Text
+								style={[
+									bodyStyle,
+									{
+										color: isUser ? colors.yellow : colors.primary,
+										fontSize: 10,
+										fontWeight: '700',
+										letterSpacing: 1,
+										marginBottom: 2,
+									},
+								]}
+							>
+								{isUser ? 'YOU' : 'BUDDY'}
+							</Text>
+							<Text
+								style={[
+									bodyStyle,
+									{color: item.pending ? colors.textMuted : colors.text},
+								]}
+							>
+								{item.text}
+							</Text>
+						</View>
+					)
+				}}
 			/>
 			<View
 				style={{
 					flexDirection: 'row',
 					gap: spacing.sm,
 					padding: spacing.md,
-					borderTopWidth: 1,
-					borderColor: colors.border,
+					borderTopWidth: 2,
+					borderColor: colors.borderBright,
+					backgroundColor: colors.dimFill,
+					alignItems: 'stretch',
 				}}
 			>
-				<TextInput
+				<TerminalInput
 					value={input}
 					onChangeText={setInput}
 					placeholder="message..."
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{
-							flex: 1,
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
+					style={{flex: 1}}
 					onSubmitEditing={() => void send()}
 				/>
 				<TerminalButton
 					label="SEND"
+					variant={canSend ? 'active' : 'muted'}
+					disabled={!canSend}
 					onPress={() => void send()}
+					style={{justifyContent: 'center', minWidth: 72}}
 				/>
 			</View>
 		</KeyboardAvoidingView>

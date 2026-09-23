@@ -1,2 +1,6 @@
 [install]
 exact = true
+# Flatten node_modules so Android CMake paths stay under Windows'
+# CMAKE_OBJECT_PATH_MAX (250). Bun's default .bun/@pkg@hash nesting
+# breaks expo-modules-core native builds on this monorepo path.
+linker = "hoisted"

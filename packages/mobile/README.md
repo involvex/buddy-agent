@@ -30,11 +30,32 @@ Use **Agents** to create/switch local labels; switching updates `userId`.
 
 ```bash
 bun run --filter @buddy/mobile start
-# or
-cd packages/mobile && bun run android
+# or native Android (first time / after native dep changes):
+cd packages/mobile
+npx expo prebuild --platform android --clean
+bun run android
 ```
 
 For a physical device pointing at a local worker, use your machine LAN IP instead of `127.0.0.1`.
+
+### Windows Android build notes
+
+The monorepo path is long; CMake/Ninja often fails with
+`cannot be safely placed under this directory` /
+`manifest 'build.ninja' still dirty after 100 tries`.
+
+This package mitigates that by:
+
+- Building **arm64-v8a only** (`expo-build-properties`)
+- Keeping **llama.rn unlinked** by default (`react-native.config.js`)
+
+If it still fails:
+
+1. Delete `android/app/.cxx`, `android/app/build`, `android/build`
+2. Enable Win32 long paths (reboot after):  
+   `New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -PropertyType DWORD -Force`
+3. Replace Android SDK CMake’s `ninja.exe` with [Ninja ≥ 1.12.1](https://github.com/ninja-build/ninja/releases)  
+   (usually under `%LOCALAPPDATA%\Android\Sdk\cmake\<version>\bin\`)
 
 ## Features
 
@@ -45,13 +66,12 @@ For a physical device pointing at a local worker, use your machine LAN IP instea
 
 ## Local LLM (optional)
 
-`llama.rn` is not installed by default. The app degrades gracefully:
+On-device inference is **opt-in** (native C++ is too heavy for default Windows builds):
 
-1. Download a small GGUF from **Models** (uses `expo-file-system`).
-2. Select **LOCAL** model mode.
-3. Chat uses on-device generation when the native module is linked.
-
-To enable full on-device inference, add `llama.rn` in a dev client / prebuild workflow and rebuild Android.
+1. `bun add llama.rn` in `packages/mobile`
+2. Remove the `llama.rn` block from `react-native.config.js`
+3. `npx expo prebuild --platform android --clean && bun run android`
+4. Download a GGUF in **Models**, select **LOCAL**
 
 ## Scripts
 

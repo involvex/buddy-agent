@@ -1,8 +1,9 @@
 import React, {useEffect, useState} from 'react'
-import {Alert, ScrollView, Text, TextInput, View} from 'react-native'
+import {Alert, ScrollView, Text, View} from 'react-native'
 
 import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
+import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
 import {bodyStyle, colors, screenStyle, spacing} from '../theme'
 
@@ -43,62 +44,37 @@ export function SettingsScreen(): React.JSX.Element {
 			</Text>
 
 			<View style={{marginTop: spacing.lg, gap: spacing.sm}}>
-				<Text style={[bodyStyle, {color: colors.yellow}]}>WORKER_URL</Text>
-				<TextInput
+				<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
+					WORKER_URL
+				</Text>
+				<TerminalInput
 					value={workerUrl}
 					onChangeText={setWorkerUrl}
 					autoCapitalize="none"
 					placeholder="https://your-worker.workers.dev"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
 				/>
-				<Text style={[bodyStyle, {color: colors.yellow}]}>CLI_SECRET</Text>
-				<TextInput
+				<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
+					CLI_SECRET
+				</Text>
+				<TerminalInput
 					value={cliSecret}
 					onChangeText={setCliSecret}
 					autoCapitalize="none"
 					secureTextEntry
 					placeholder="matches worker CLI_SECRET"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
 				/>
-				<Text style={[bodyStyle, {color: colors.yellow}]}>
+				<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
 					USER_ID (agent id)
 				</Text>
-				<TextInput
+				<TerminalInput
 					value={userId}
 					onChangeText={setUserId}
 					autoCapitalize="none"
 					placeholder="default"
-					placeholderTextColor={colors.textMuted}
-					style={[
-						bodyStyle,
-						{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
 				/>
 				<TerminalButton
 					label="SAVE"
+					variant="active"
 					onPress={() => void save()}
 				/>
 				<TerminalButton

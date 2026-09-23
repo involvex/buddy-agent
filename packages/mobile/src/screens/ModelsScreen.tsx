@@ -1,9 +1,10 @@
 import React, {useCallback, useEffect, useState} from 'react'
-import {Alert, ScrollView, Text, TextInput, View} from 'react-native'
+import {Alert, ScrollView, Text, View} from 'react-native'
 
 import {ApiError} from '../api'
 import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
+import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
 import {
 	downloadGgufModel,
@@ -125,6 +126,7 @@ export function ModelsScreen(): React.JSX.Element {
 						? '◆ LOCAL (selected)'
 						: 'SELECT LOCAL (on-device)'
 				}
+				variant={settings.modelMode === 'local' ? 'active' : 'primary'}
 				onPress={() => void selectLocal()}
 				style={{marginBottom: spacing.md}}
 			/>
@@ -141,7 +143,9 @@ export function ModelsScreen(): React.JSX.Element {
 						key={pid}
 						style={{marginTop: spacing.md}}
 					>
-						<Text style={[bodyStyle, {color: colors.cyan}]}>{pid}</Text>
+						<Text style={[bodyStyle, {color: colors.cyan, fontWeight: '700'}]}>
+							{pid}
+						</Text>
 						{models.length === 0 ? (
 							<Text style={[bodyStyle, {color: colors.textMuted}]}>—</Text>
 						) : (
@@ -154,7 +158,7 @@ export function ModelsScreen(): React.JSX.Element {
 									<TerminalButton
 										key={`${pid}:${item}`}
 										label={selected ? `◆ ${item}` : item}
-										variant={selected ? 'primary' : 'muted'}
+										variant={selected ? 'active' : 'muted'}
 										style={{marginTop: spacing.xs}}
 										onPress={() => void selectCloud(pid, item)}
 									/>
@@ -168,8 +172,8 @@ export function ModelsScreen(): React.JSX.Element {
 			<View
 				style={{
 					marginTop: spacing.xl,
-					borderTopWidth: 1,
-					borderColor: colors.border,
+					borderTopWidth: 2,
+					borderColor: colors.borderBright,
 					paddingTop: spacing.md,
 					gap: spacing.sm,
 				}}
@@ -178,21 +182,11 @@ export function ModelsScreen(): React.JSX.Element {
 				<Text style={[bodyStyle, {fontSize: 11, color: colors.textMuted}]}>
 					on disk: {modelOnDisk ? 'yes' : 'no'} → {getGgufDestPath()}
 				</Text>
-				<TextInput
+				<TerminalInput
 					value={ggufUrl}
 					onChangeText={setGgufUrl}
 					placeholder="https://...gguf"
-					placeholderTextColor={colors.textMuted}
 					autoCapitalize="none"
-					style={[
-						bodyStyle,
-						{
-							borderWidth: 1,
-							borderColor: colors.border,
-							padding: spacing.sm,
-							color: colors.primary,
-						},
-					]}
 				/>
 				{progress ? (
 					<Text style={[bodyStyle, {color: colors.cyan}]}>
@@ -201,6 +195,7 @@ export function ModelsScreen(): React.JSX.Element {
 				) : null}
 				<TerminalButton
 					label={downloading ? 'DOWNLOADING…' : 'DOWNLOAD GGUF'}
+					variant={downloading ? 'muted' : 'active'}
 					disabled={downloading}
 					onPress={() => void runDownload()}
 				/>
