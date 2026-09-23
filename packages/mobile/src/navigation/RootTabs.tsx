@@ -1,5 +1,5 @@
-// @ts-nocheck — Expo React 18 + monorepo React 19 @types conflict
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs'
+import React from 'react'
 import {Text} from 'react-native'
 
 import {AgentsScreen} from '../screens/AgentsScreen'
@@ -12,7 +12,7 @@ import {colors, fontMono} from '../theme'
 
 const Tab = createBottomTabNavigator()
 
-function TabIcon({label}: {label: string}) {
+function TabIcon({label}: {label: string}): React.ReactElement {
 	return (
 		<Text style={{fontFamily: fontMono, fontSize: 10, color: colors.cyan}}>
 			◆{label}
@@ -20,7 +20,7 @@ function TabIcon({label}: {label: string}) {
 	)
 }
 
-export function RootTabs() {
+export function RootTabs(): React.ReactElement {
 	return (
 		<Tab.Navigator
 			screenOptions={{

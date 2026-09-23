@@ -36,8 +36,8 @@
 	},
 	"prettier": "@involvex/prettier-config",
 	"overrides": {
-		"@buddy/mobile>@types/react": "18.3.18",
-		"@buddy/mobile>react": "18.3.1"
+		"@buddy/mobile>@types/react": "19.2.4",
+		"@buddy/mobile>react": "19.2.3"
 	},
 	"dependencies": {
 		"@tsconfig/bun": "1.0.11"

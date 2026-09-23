@@ -1,6 +1,6 @@
 # @buddy/mobile
 
-Android-only Expo client for BuddyAgent — lightweight terminal-themed UI (OpenClaw-lite).
+Android-only Expo SDK **57** client for BuddyAgent — lightweight terminal-themed UI (OpenClaw-lite).
 
 ## Prerequisites
 

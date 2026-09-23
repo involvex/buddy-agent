@@ -1,6 +1,6 @@
-// @ts-nocheck — Expo React 18 + monorepo React 19 @types conflict
 import {DarkTheme, NavigationContainer} from '@react-navigation/native'
 import {StatusBar} from 'expo-status-bar'
+import React from 'react'
 
 import {AppProvider} from './src/context/AppContext'
 import {RootTabs} from './src/navigation/RootTabs'
@@ -18,7 +18,7 @@ const navTheme = {
 	},
 }
 
-export default function App() {
+export default function App(): React.ReactElement {
 	return (
 		<AppProvider>
 			<NavigationContainer theme={navTheme}>
