@@ -14,7 +14,10 @@
 		"packages/*"
 	],
 	"scripts": {
-		"check": "bun run format && bun run lint:fix && bun run typecheck",
+		"android": "bun run --filter @buddy/mobile android",
+		"build:webui": "bun run --filter @buddy/webui build",
+		"check": "bun run format && bun run lint:fix && bun run typecheck && bun run build:webui && bun run check:expo",
+		"check:expo": "bun run scripts/check-expo.ts",
 		"deploy:worker": "bun run --filter @buddy/worker deploy",
 		"format": "prettier . --write",
 		"lint": "eslint packages/agent/src packages/cli/src packages/memory/src packages/platforms/src packages/providers/src packages/shared/src packages/worker/src packages/telegram-notify/src",
@@ -36,8 +39,10 @@
 	},
 	"prettier": "@involvex/prettier-config",
 	"overrides": {
-		"@buddy/mobile>@types/react": "19.2.4",
-		"@buddy/mobile>react": "19.2.3"
+		"@types/react": "19.2.4",
+		"expo-file-system": "57.0.7",
+		"react": "19.2.3",
+		"react-dom": "19.2.3"
 	},
 	"dependencies": {
 		"@tsconfig/bun": "1.0.11"

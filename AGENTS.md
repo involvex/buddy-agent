@@ -33,6 +33,13 @@ bun run typecheck:worker
 bun run typecheck:providers
 ```
 
+### Full check (format, lint, types, webui build, Expo)
+
+```bash
+bun run check
+bun run check:expo             # expo install --check + expo-doctor
+```
+
 ### Formatting
 
 ```bash
@@ -45,6 +52,8 @@ bun run format
 bun run --filter @buddy/worker dev      # Dev server
 bun run deploy:worker                  # Deploy to Cloudflare
 bun run start:notify                    # Telegram notifier
+bun run android                         # Expo Android (packages/mobile)
+bun run start:mobile                    # Metro only
 ```
 
 ### Database Migrations

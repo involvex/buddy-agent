@@ -6,7 +6,16 @@ Android-only Expo SDK **57** client for BuddyAgent — lightweight terminal-them
 
 - [Bun](https://bun.sh) (monorepo package manager)
 - Android Studio / device with USB debugging or emulator
-- A deployed `@buddy/worker` with `CLI_SECRET` set
+- A deployed `@buddy/worker` with `CLI_SECRET` set (or local `wrangler`/`bun` worker on `:8787`)
+
+## Auto-wiring
+
+On launch the app fills empty connection fields from:
+
+1. Expo `extra` baked at prebuild from repo-root `.env` (`CLI_SECRET`, `BUDDY_AGENT_URL` / `EXPO_PUBLIC_*`)
+2. Health probes, in order: saved URL → baked URL → `https://buddy-agent.involvex.workers.dev` → Android emulator `http://10.0.2.2:8787` → `127.0.0.1` / `localhost`
+
+Override anytime under **Settings → CONFIG**, or tap **AUTO-WIRE / PROBE**.
 
 ## Setup
 
@@ -16,27 +25,31 @@ From the repo root:
 bun install
 ```
 
-Configure the app on first launch under **Settings**:
-
-| Field          | Description                                                                          |
-| -------------- | ------------------------------------------------------------------------------------ |
-| **WORKER_URL** | Worker base URL, e.g. `http://127.0.0.1:8787` or `https://buddy.example.workers.dev` |
-| **CLI_SECRET** | Same value as worker `CLI_SECRET` (sent as `x-cli-secret` and WebSocket `?secret=`)  |
-| **USER_ID**    | Agent id segment (stored as `cli:{id}` on the wire)                                  |
-
-Use **Agents** to create/switch local labels; switching updates `userId`.
+| Field          | Description                                                         |
+| -------------- | ------------------------------------------------------------------- |
+| **WORKER_URL** | Worker base URL (defaults to production / first healthy probe)      |
+| **CLI_SECRET** | Same as worker `CLI_SECRET` (`x-cli-secret` / WebSocket `?secret=`) |
+| **USER_ID**    | Agent id segment (stored as `cli:{id}` on the wire)                 |
 
 ## Run
 
+From repo root:
+
 ```bash
-bun run --filter @buddy/mobile start
-# or native Android (first time / after native dep changes):
+bun run android
+```
+
+Or:
+
+```bash
+bun run start:mobile
+# native rebuild after native dep / icon / plugin changes:
 cd packages/mobile
 npx expo prebuild --platform android --clean
 bun run android
 ```
 
-For a physical device pointing at a local worker, use your machine LAN IP instead of `127.0.0.1`.
+For a physical device + local worker, set **WORKER_URL** to your LAN IP (not `127.0.0.1`).
 
 ### Windows Android build notes
 
@@ -44,39 +57,50 @@ The monorepo path is long; CMake/Ninja often fails with
 `cannot be safely placed under this directory` /
 `manifest 'build.ninja' still dirty after 100 tries`.
 
-This package mitigates that by:
+Mitigations in this package:
 
-- Building **arm64-v8a only** (`expo-build-properties`)
-- Keeping **llama.rn unlinked** by default (`react-native.config.js`)
+- **arm64-v8a only** (`expo-build-properties`)
+- **llama.rn unlinked** by default (`react-native.config.js`)
+- Bun `linker = "hoisted"` + CMake 3.31.6 plugin
+- Monorepo React pinned to `19.2.3` (avoids expo-doctor duplicate native module noise)
 
-If it still fails:
+If `expo-doctor` reports nested `packages/mobile/node_modules` duplicates after a messy install:
 
-1. Delete `android/app/.cxx`, `android/app/build`, `android/build`
-2. Enable Win32 long paths (reboot after):  
-   `New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name 'LongPathsEnabled' -Value 1 -PropertyType DWORD -Force`
-3. Replace Android SDK CMake’s `ninja.exe` with [Ninja ≥ 1.12.1](https://github.com/ninja-build/ninja/releases)  
-   (usually under `%LOCALAPPDATA%\Android\Sdk\cmake\<version>\bin\`)
+```bash
+rm -rf node_modules packages/*/node_modules
+bun install
+bun run check:expo
+```
+
+If the native build still fails: clean `.cxx`/`build`, enable Win32 long paths, use Ninja ≥ 1.12.1 under the Android SDK CMake `bin/`.
 
 ## Features
 
-- **Chat** — WebSocket to `{worker}/agents/BuddyAgent/cli:{userId}?secret=…` (same protocol as CLI)
-- **Memories** — CRUD against `/api/memories`
-- **Models** — `GET /api/models`, cloud selection; **Local** mode + optional GGUF download
-- **Usage** — `GET /api/usage`
+Tabs: **Chat** · **Agents** (Agents / Memory / Models / Usage) · **Settings** (Config / Usage)
 
-## Local LLM (optional)
+- **Chat** — WebSocket `{worker}/agents/BuddyAgent/cli:{userId}?secret=…`
+- **Memories** — `/api/memories`
+- **Models** — `/api/models` + optional local GGUF
+- **Usage** — `/api/usage`
 
-On-device inference is **opt-in** (native C++ is too heavy for default Windows builds):
+## Local LLM
 
-1. `bun add llama.rn` in `packages/mobile`
-2. Remove the `llama.rn` block from `react-native.config.js`
-3. `npx expo prebuild --platform android --clean && bun run android`
-4. Download a GGUF in **Models**, select **LOCAL**
+On-device GGUF via **llama.rn** + **expo-document-picker**:
+
+1. Rebuild native Android after installing `llama.rn` (`bun run android` / prebuild)
+2. **Agents → Models → PICK GGUF FROM PHONE** — choose a `.gguf` already in Downloads/Files
+3. The file is copied into app-private storage (required for mmap), then loaded
+4. Tap **USE LOCAL MODE** and chat
+
+Optional: **DOWNLOAD GGUF** from a URL (slow / large — prefer pick for phone downloads).
+
+If Windows CMake fails linking `llama.rn`, temporarily exclude it again in `react-native.config.js`.
 
 ## Scripts
 
-| Script      | Command            |
-| ----------- | ------------------ |
-| `start`     | `expo start`       |
-| `android`   | `expo run:android` |
-| `typecheck` | `tsc --noEmit`     |
+| Script       | Command                                   |
+| ------------ | ----------------------------------------- |
+| `start`      | `expo start`                              |
+| `android`    | `expo run:android`                        |
+| `typecheck`  | `tsc --noEmit`                            |
+| `check:expo` | `expo install --check && npx expo-doctor` |

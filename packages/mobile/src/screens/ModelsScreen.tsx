@@ -8,10 +8,13 @@ import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
 import {
 	downloadGgufModel,
-	getGgufDestPath,
+	formatBytes,
+	getLocalModelInfo,
 	isLocalLlmAvailable,
-	isLocalModelDownloaded,
+	isModelLoaded,
 	loadLocalModel,
+	pickAndImportGguf,
+	unloadLocalModel,
 	type DownloadProgress,
 } from '../local-llm'
 import {bodyStyle, colors, screenStyle, spacing} from '../theme'
@@ -30,8 +33,13 @@ export function ModelsScreen(): React.JSX.Element {
 	const [providers, setProviders] = useState<DiscoveredModels[]>([])
 	const [error, setError] = useState<string | null>(null)
 	const [downloading, setDownloading] = useState(false)
+	const [importing, setImporting] = useState(false)
+	const [loadingModel, setLoadingModel] = useState(false)
 	const [progress, setProgress] = useState<DownloadProgress | null>(null)
+	const [importStatus, setImportStatus] = useState<string | null>(null)
 	const [modelOnDisk, setModelOnDisk] = useState(false)
+	const [modelSize, setModelSize] = useState<number | null>(null)
+	const [modelLoaded, setModelLoaded] = useState(false)
 	const [ggufUrl, setGgufUrl] = useState(settings.ggufUrl)
 
 	useEffect(() => {
@@ -39,8 +47,11 @@ export function ModelsScreen(): React.JSX.Element {
 	}, [settings.ggufUrl])
 
 	const refreshDisk = useCallback(async () => {
-		setModelOnDisk(await isLocalModelDownloaded())
-	}, [])
+		const info = await getLocalModelInfo(settings.localModelUri || undefined)
+		setModelOnDisk(info.exists)
+		setModelSize(info.sizeBytes)
+		setModelLoaded(isModelLoaded())
+	}, [settings.localModelUri])
 
 	useEffect(() => {
 		void refreshDisk()
@@ -76,8 +87,53 @@ export function ModelsScreen(): React.JSX.Element {
 		await updateSettings({
 			modelMode: 'local',
 			selectedProvider: 'local',
-			selectedModel: 'local-gguf',
+			selectedModel: settings.localModelName || 'local-gguf',
 		})
+	}
+
+	const runPickImport = async () => {
+		setImporting(true)
+		setImportStatus(null)
+		try {
+			const imported = await pickAndImportGguf({
+				onStatus: msg => setImportStatus(msg),
+			})
+			if (!imported) {
+				setImportStatus(null)
+				return
+			}
+			await updateSettings({
+				localModelUri: imported.uri,
+				localModelName: imported.name,
+				modelMode: 'local',
+				selectedProvider: 'local',
+				selectedModel: imported.name,
+			})
+			await refreshDisk()
+			if (isLocalLlmAvailable()) {
+				setLoadingModel(true)
+				const ok = await loadLocalModel(imported.uri)
+				setModelLoaded(ok)
+				Alert.alert(
+					ok ? 'Model ready' : 'Imported (load failed)',
+					ok
+						? `${imported.name} (${formatBytes(imported.sizeBytes)})`
+						: `${imported.name} was copied. Native load failed — check device RAM / GGUF format.`,
+				)
+			} else {
+				Alert.alert(
+					'Imported',
+					`${imported.name} saved.\nRebuild the app with llama.rn linked to run locally.`,
+				)
+			}
+		} catch (err) {
+			Alert.alert('Import failed', String(err))
+		} finally {
+			setImporting(false)
+			setLoadingModel(false)
+			setImportStatus(null)
+			await refreshDisk()
+		}
 	}
 
 	const runDownload = async () => {
@@ -90,12 +146,21 @@ export function ModelsScreen(): React.JSX.Element {
 		setProgress(null)
 		try {
 			await updateSettings({ggufUrl: url})
-			await downloadGgufModel(url, p => setProgress(p))
+			const uri = await downloadGgufModel(url, p => setProgress(p))
+			const name = uri.split('/').pop() || 'buddy-local.gguf'
+			await updateSettings({
+				localModelUri: uri,
+				localModelName: name,
+				modelMode: 'local',
+				selectedProvider: 'local',
+				selectedModel: name,
+			})
 			await refreshDisk()
 			if (isLocalLlmAvailable()) {
-				await loadLocalModel()
+				const ok = await loadLocalModel(uri)
+				setModelLoaded(ok)
 			}
-			Alert.alert('Download complete', getGgufDestPath())
+			Alert.alert('Download complete', uri)
 		} catch (err) {
 			Alert.alert('Download failed', String(err))
 		} finally {
@@ -103,7 +168,29 @@ export function ModelsScreen(): React.JSX.Element {
 		}
 	}
 
+	const runLoad = async () => {
+		setLoadingModel(true)
+		try {
+			const ok = await loadLocalModel(settings.localModelUri || undefined)
+			setModelLoaded(ok)
+			Alert.alert(
+				ok ? 'Loaded' : 'Load failed',
+				ok
+					? settings.localModelName || settings.localModelUri
+					: 'Is the GGUF imported and llama.rn linked?',
+			)
+		} finally {
+			setLoadingModel(false)
+		}
+	}
+
+	const runUnload = async () => {
+		await unloadLocalModel()
+		setModelLoaded(false)
+	}
+
 	const localAvailable = isLocalLlmAvailable()
+	const busy = downloading || importing || loadingModel
 
 	return (
 		<ScrollView
@@ -119,21 +206,6 @@ export function ModelsScreen(): React.JSX.Element {
 			{error ? (
 				<Text style={[bodyStyle, {color: colors.red}]}>{error}</Text>
 			) : null}
-
-			<TerminalButton
-				label={
-					settings.modelMode === 'local'
-						? '◆ LOCAL (selected)'
-						: 'SELECT LOCAL (on-device)'
-				}
-				variant={settings.modelMode === 'local' ? 'active' : 'primary'}
-				onPress={() => void selectLocal()}
-				style={{marginBottom: spacing.md}}
-			/>
-			<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 11}]}>
-				llama.rn:{' '}
-				{localAvailable ? 'native module detected' : 'not linked (stub mode)'}
-			</Text>
 
 			{PROVIDERS.map(pid => {
 				const block = providers.find(p => p.provider === pid)
@@ -178,9 +250,92 @@ export function ModelsScreen(): React.JSX.Element {
 					gap: spacing.sm,
 				}}
 			>
-				<DiamondLabel accent="yellow">Local GGUF download</DiamondLabel>
+				<DiamondLabel accent="yellow">Local LLM (on-device)</DiamondLabel>
 				<Text style={[bodyStyle, {fontSize: 11, color: colors.textMuted}]}>
-					on disk: {modelOnDisk ? 'yes' : 'no'} → {getGgufDestPath()}
+					llama.rn:{' '}
+					{localAvailable
+						? 'linked'
+						: 'not linked — rebuild Android after adding llama.rn'}
+				</Text>
+				<View
+					style={{
+						borderWidth: 1,
+						borderColor: modelOnDisk ? colors.primary : colors.border,
+						backgroundColor: modelOnDisk ? colors.activeFill : colors.dimFill,
+						padding: spacing.sm,
+						gap: 4,
+					}}
+				>
+					<Text
+						style={[
+							bodyStyle,
+							{
+								color: modelOnDisk ? colors.primary : colors.yellow,
+								fontSize: 11,
+								fontWeight: '700',
+							},
+						]}
+					>
+						{modelOnDisk ? '◆ GGUF ON DEVICE' : '◆ NO LOCAL MODEL'}
+						{modelLoaded ? ' · LOADED' : ''}
+					</Text>
+					<Text style={[bodyStyle, {color: colors.cyan, fontSize: 11}]}>
+						{settings.localModelName || '(none)'} · {formatBytes(modelSize)}
+					</Text>
+					<Text
+						style={[bodyStyle, {color: colors.textMuted, fontSize: 10}]}
+						numberOfLines={2}
+					>
+						{settings.localModelUri || 'Pick a .gguf from Downloads / Files'}
+					</Text>
+				</View>
+
+				<TerminalButton
+					label={
+						settings.modelMode === 'local'
+							? '◆ LOCAL MODE (active)'
+							: 'USE LOCAL MODE'
+					}
+					variant={settings.modelMode === 'local' ? 'active' : 'primary'}
+					disabled={!modelOnDisk}
+					onPress={() => void selectLocal()}
+				/>
+
+				<TerminalButton
+					label={importing ? 'IMPORTING…' : 'PICK GGUF FROM PHONE'}
+					variant="active"
+					disabled={busy}
+					onPress={() => void runPickImport()}
+				/>
+				{importStatus ? (
+					<Text style={[bodyStyle, {color: colors.cyan, fontSize: 11}]}>
+						{importStatus}
+					</Text>
+				) : null}
+
+				<View style={{flexDirection: 'row', gap: spacing.sm}}>
+					<TerminalButton
+						label={loadingModel ? 'LOADING…' : 'LOAD'}
+						disabled={busy || !modelOnDisk || !localAvailable}
+						onPress={() => void runLoad()}
+						style={{flex: 1}}
+					/>
+					<TerminalButton
+						label="UNLOAD"
+						variant="muted"
+						disabled={!modelLoaded}
+						onPress={() => void runUnload()}
+						style={{flex: 1}}
+					/>
+				</View>
+
+				<Text
+					style={[
+						bodyStyle,
+						{color: colors.textMuted, fontSize: 11, marginTop: spacing.sm},
+					]}
+				>
+					Or download a small GGUF (uses app storage; large files prefer PICK):
 				</Text>
 				<TerminalInput
 					value={ggufUrl}
@@ -190,13 +345,13 @@ export function ModelsScreen(): React.JSX.Element {
 				/>
 				{progress ? (
 					<Text style={[bodyStyle, {color: colors.cyan}]}>
-						{progress.percent}% ({progress.writtenBytes} bytes)
+						{progress.percent}% ({formatBytes(progress.writtenBytes)})
 					</Text>
 				) : null}
 				<TerminalButton
 					label={downloading ? 'DOWNLOADING…' : 'DOWNLOAD GGUF'}
-					variant={downloading ? 'muted' : 'active'}
-					disabled={downloading}
+					variant={downloading ? 'muted' : 'primary'}
+					disabled={busy}
 					onPress={() => void runDownload()}
 				/>
 			</View>

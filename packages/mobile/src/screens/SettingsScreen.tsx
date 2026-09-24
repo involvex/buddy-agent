@@ -6,12 +6,22 @@ import {TerminalButton} from '../components/TerminalButton'
 import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
 import {bodyStyle, colors, screenStyle, spacing} from '../theme'
+import {readBuddyExtra} from '../worker-wire'
 
 export function SettingsScreen(): React.JSX.Element {
-	const {settings, updateSettings, effectiveUserId, refreshSettings} = useApp()
+	const {
+		settings,
+		updateSettings,
+		effectiveUserId,
+		refreshSettings,
+		rewireWorker,
+		wire,
+	} = useApp()
 	const [workerUrl, setWorkerUrl] = useState(settings.workerUrl)
 	const [cliSecret, setCliSecret] = useState(settings.cliSecret)
 	const [userId, setUserId] = useState(settings.userId)
+	const [probing, setProbing] = useState(false)
+	const baked = readBuddyExtra()
 
 	useEffect(() => {
 		setWorkerUrl(settings.workerUrl)
@@ -21,11 +31,30 @@ export function SettingsScreen(): React.JSX.Element {
 
 	const save = async () => {
 		await updateSettings({
-			workerUrl: workerUrl.trim(),
+			workerUrl: workerUrl.trim().replace(/\/$/, ''),
 			cliSecret: cliSecret.trim(),
 			userId: userId.trim() || 'default',
 		})
 		Alert.alert('Saved', 'Settings stored in AsyncStorage')
+	}
+
+	const probe = async () => {
+		setProbing(true)
+		try {
+			const patched = {
+				...settings,
+				workerUrl: workerUrl.trim().replace(/\/$/, ''),
+				cliSecret: cliSecret.trim(),
+			}
+			const result = await rewireWorker(patched)
+			setWorkerUrl(result.workerUrl)
+			Alert.alert(
+				result.healthy ? 'Worker online' : 'No healthy worker',
+				`${result.workerUrl}\nsource: ${result.source}`,
+			)
+		} finally {
+			setProbing(false)
+		}
 	}
 
 	return (
@@ -34,10 +63,46 @@ export function SettingsScreen(): React.JSX.Element {
 			contentContainerStyle={{padding: spacing.md}}
 		>
 			<DiamondLabel>Worker connection</DiamondLabel>
+			<View
+				style={{
+					marginTop: spacing.sm,
+					borderWidth: 1,
+					borderColor: wire?.healthy ? colors.primary : colors.border,
+					backgroundColor: wire?.healthy ? colors.activeFill : colors.dimFill,
+					padding: spacing.sm,
+					gap: 4,
+				}}
+			>
+				<Text
+					style={[
+						bodyStyle,
+						{
+							color: wire?.healthy ? colors.primary : colors.yellow,
+							fontSize: 11,
+							fontWeight: '700',
+						},
+					]}
+				>
+					{wire?.healthy ? '◆ AUTO-WIRED / HEALTHY' : '◆ AUTO-WIRE PENDING'}
+				</Text>
+				<Text style={[bodyStyle, {color: colors.cyan, fontSize: 11}]}>
+					{settings.workerUrl || '(no url)'}
+				</Text>
+				<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 10}]}>
+					secret:{' '}
+					{settings.cliSecret
+						? `set (${settings.cliSecret.length} chars)`
+						: baked.cliSecret
+							? 'will load from build env'
+							: 'missing — set CLI_SECRET in repo .env'}
+				</Text>
+			</View>
+
 			<Text
 				style={[bodyStyle, {color: colors.textMuted, marginTop: spacing.sm}]}
 			>
-				WebSocket: ws(s)://host/agents/BuddyAgent/cli:&#123;id&#125;?secret=…
+				Defaults match CLI (`BUDDY_AGENT_URL` / `CLI_SECRET` from repo `.env`).
+				Emulator also probes `10.0.2.2:8787`.
 			</Text>
 			<Text style={[bodyStyle, {color: colors.cyan, marginTop: spacing.md}]}>
 				effective userId: {effectiveUserId}
@@ -51,7 +116,7 @@ export function SettingsScreen(): React.JSX.Element {
 					value={workerUrl}
 					onChangeText={setWorkerUrl}
 					autoCapitalize="none"
-					placeholder="https://your-worker.workers.dev"
+					placeholder="https://buddy-agent.involvex.workers.dev"
 				/>
 				<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
 					CLI_SECRET
@@ -76,6 +141,11 @@ export function SettingsScreen(): React.JSX.Element {
 					label="SAVE"
 					variant="active"
 					onPress={() => void save()}
+				/>
+				<TerminalButton
+					label={probing ? 'PROBING…' : 'AUTO-WIRE / PROBE'}
+					disabled={probing}
+					onPress={() => void probe()}
 				/>
 				<TerminalButton
 					label="RELOAD"

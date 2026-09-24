@@ -2,12 +2,9 @@ import {createBottomTabNavigator} from '@react-navigation/bottom-tabs'
 import React from 'react'
 import {Pressable, Text, View} from 'react-native'
 
-import {AgentsScreen} from '../screens/AgentsScreen'
+import {AgentsHubScreen} from '../screens/AgentsHubScreen'
 import {ChatScreen} from '../screens/ChatScreen'
-import {MemoriesScreen} from '../screens/MemoriesScreen'
-import {ModelsScreen} from '../screens/ModelsScreen'
-import {SettingsScreen} from '../screens/SettingsScreen'
-import {UsageScreen} from '../screens/UsageScreen'
+import {SettingsHubScreen} from '../screens/SettingsHubScreen'
 import {colors, diamond, fontMono, spacing} from '../theme'
 
 const Tab = createBottomTabNavigator()
@@ -22,11 +19,11 @@ function TabGlyph({
 	return (
 		<View
 			style={{
-				minWidth: 52,
+				minWidth: 72,
 				alignItems: 'center',
 				justifyContent: 'center',
 				paddingVertical: spacing.xs,
-				paddingHorizontal: spacing.xs,
+				paddingHorizontal: spacing.sm,
 				borderWidth: focused ? 2 : 1,
 				borderColor: focused ? colors.yellow : colors.border,
 				backgroundColor: focused ? colors.activeYellowFill : colors.dimFill,
@@ -35,9 +32,9 @@ function TabGlyph({
 			<Text
 				style={{
 					fontFamily: fontMono,
-					fontSize: 9,
+					fontSize: 11,
 					fontWeight: focused ? '700' : '500',
-					letterSpacing: 0.4,
+					letterSpacing: 0.6,
 					color: focused ? colors.yellow : colors.textMuted,
 				}}
 				numberOfLines={1}
@@ -49,41 +46,35 @@ function TabGlyph({
 	)
 }
 
-const screenOptions = {
-	headerStyle: {
-		backgroundColor: colors.bg,
-		borderBottomWidth: 2,
-		borderBottomColor: colors.borderBright,
-		elevation: 0,
-		shadowOpacity: 0,
-	},
-	headerTintColor: colors.yellow,
-	headerTitleStyle: {
-		fontFamily: fontMono,
-		fontSize: 15,
-		fontWeight: '700' as const,
-		letterSpacing: 1.2,
-	},
-	tabBarShowLabel: false,
-	tabBarStyle: {
-		backgroundColor: colors.bg,
-		borderTopWidth: 2,
-		borderTopColor: colors.borderBright,
-		height: 64,
-		paddingTop: spacing.sm,
-		paddingBottom: spacing.sm,
-		paddingHorizontal: spacing.xs,
-	},
-	tabBarItemStyle: {
-		padding: 0,
-	},
-}
-
 export function RootTabs(): React.ReactElement {
 	return (
 		<Tab.Navigator
 			screenOptions={{
-				...screenOptions,
+				headerStyle: {
+					backgroundColor: colors.bg,
+					borderBottomWidth: 2,
+					borderBottomColor: colors.borderBright,
+					elevation: 0,
+					shadowOpacity: 0,
+				},
+				headerTintColor: colors.yellow,
+				headerTitleStyle: {
+					fontFamily: fontMono,
+					fontSize: 15,
+					fontWeight: '700',
+					letterSpacing: 1.2,
+				},
+				tabBarShowLabel: false,
+				tabBarStyle: {
+					backgroundColor: colors.bg,
+					borderTopWidth: 2,
+					borderTopColor: colors.borderBright,
+					height: 64,
+					paddingTop: spacing.sm,
+					paddingBottom: spacing.sm,
+					paddingHorizontal: spacing.sm,
+				},
+				tabBarItemStyle: {padding: 0},
 				tabBarButton: ({
 					children,
 					onPress,
@@ -103,11 +94,7 @@ export function RootTabs(): React.ReactElement {
 						onLongPress={onLongPress}
 						style={[
 							style,
-							{
-								flex: 1,
-								alignItems: 'center',
-								justifyContent: 'center',
-							},
+							{flex: 1, alignItems: 'center', justifyContent: 'center'},
 						]}
 					>
 						{children}
@@ -130,7 +117,7 @@ export function RootTabs(): React.ReactElement {
 			/>
 			<Tab.Screen
 				name="Agents"
-				component={AgentsScreen}
+				component={AgentsHubScreen}
 				options={{
 					title: '◆ AGENTS',
 					tabBarIcon: ({focused}) => (
@@ -142,52 +129,13 @@ export function RootTabs(): React.ReactElement {
 				}}
 			/>
 			<Tab.Screen
-				name="Memories"
-				component={MemoriesScreen}
-				options={{
-					title: '◆ MEMORIES',
-					tabBarIcon: ({focused}) => (
-						<TabGlyph
-							label="MEM"
-							focused={focused}
-						/>
-					),
-				}}
-			/>
-			<Tab.Screen
-				name="Models"
-				component={ModelsScreen}
-				options={{
-					title: '◆ MODELS',
-					tabBarIcon: ({focused}) => (
-						<TabGlyph
-							label="MODELS"
-							focused={focused}
-						/>
-					),
-				}}
-			/>
-			<Tab.Screen
-				name="Usage"
-				component={UsageScreen}
-				options={{
-					title: '◆ USAGE',
-					tabBarIcon: ({focused}) => (
-						<TabGlyph
-							label="USAGE"
-							focused={focused}
-						/>
-					),
-				}}
-			/>
-			<Tab.Screen
 				name="Settings"
-				component={SettingsScreen}
+				component={SettingsHubScreen}
 				options={{
 					title: '◆ SETTINGS',
 					tabBarIcon: ({focused}) => (
 						<TabGlyph
-							label="SET"
+							label="SETTINGS"
 							focused={focused}
 						/>
 					),

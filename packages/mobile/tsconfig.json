@@ -10,5 +10,5 @@
 		}
 	},
 	"include": ["**/*.ts", "**/*.tsx", "index.ts", "App.tsx"],
-	"exclude": ["node_modules"]
+	"exclude": ["node_modules", "app.config.ts", "plugins"]
 }

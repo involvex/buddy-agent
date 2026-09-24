@@ -86,7 +86,11 @@ export function ChatScreen(): React.JSX.Element {
 					pending: true,
 				},
 			])
-			const reply = await generateLocalReply(text, historyRef.current)
+			const reply = await generateLocalReply(
+				text,
+				historyRef.current,
+				settings.localModelUri || undefined,
+			)
 			historyRef.current += `\nAssistant: ${reply}`
 			setMessages(prev =>
 				prev.map(m =>
@@ -97,7 +101,7 @@ export function ChatScreen(): React.JSX.Element {
 		}
 
 		clientRef.current?.send(text)
-	}, [input, isLocal])
+	}, [input, isLocal, settings.localModelUri])
 
 	const statusColor =
 		status === 'open' || status === 'local'

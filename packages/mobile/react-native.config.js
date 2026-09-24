@@ -1,15 +1,9 @@
 /**
- * Keep optional native modules out of default Android/iOS linking.
- * llama.rn is huge and blows Windows CMake path limits in this monorepo.
- * Install + remove the block below when you want a native on-device build.
+ * llama.rn is linked for on-device GGUF inference.
+ * On Windows, if CMake path limits fail, temporarily exclude it again:
+ *
+ *   dependencies: { 'llama.rn': { platforms: { android: null, ios: null } } }
  */
 module.exports = {
-	dependencies: {
-		'llama.rn': {
-			platforms: {
-				android: null,
-				ios: null,
-			},
-		},
-	},
+	dependencies: {},
 }

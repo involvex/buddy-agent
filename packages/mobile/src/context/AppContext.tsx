@@ -20,6 +20,7 @@ import {
 } from '../storage'
 import type {AgentProfile, AppSettings} from '../types'
 import {DEFAULT_SETTINGS} from '../types'
+import {autoWireSettings, type WireResult} from '../worker-wire'
 
 interface AppContextValue {
 	settings: AppSettings
@@ -31,7 +32,9 @@ interface AppContextValue {
 	effectiveUserId: string
 	api: ReturnType<typeof createApiClient> | null
 	ready: boolean
+	wire: WireResult | null
 	refreshSettings: () => Promise<void>
+	rewireWorker: (override?: AppSettings) => Promise<WireResult>
 }
 
 const AppContext = createContext<AppContextValue | null>(null)
@@ -47,6 +50,22 @@ export function AppProvider({
 	])
 	const [activeAgentId, setActiveAgentIdState] = useState('default')
 	const [ready, setReady] = useState(false)
+	const [wire, setWire] = useState<WireResult | null>(null)
+
+	const applyWire = useCallback(
+		async (base: AppSettings): Promise<WireResult> => {
+			const {settings: wired, wire: result} = await autoWireSettings(base)
+			setSettings(wired)
+			setWire(result)
+			const changed =
+				wired.workerUrl !== base.workerUrl || wired.cliSecret !== base.cliSecret
+			if (changed) {
+				await saveSettings(wired)
+			}
+			return result
+		},
+		[],
+	)
 
 	const refreshSettings = useCallback(async () => {
 		const [s, a, active] = await Promise.all([
@@ -54,10 +73,17 @@ export function AppProvider({
 			loadAgents(),
 			loadActiveAgentId(),
 		])
-		setSettings(s)
 		setAgentsState(a)
 		setActiveAgentIdState(active)
-	}, [])
+		await applyWire(s)
+	}, [applyWire])
+
+	const rewireWorker = useCallback(
+		async (override?: AppSettings) => {
+			return applyWire(override ?? settings)
+		},
+		[applyWire, settings],
+	)
 
 	useEffect(() => {
 		void refreshSettings().finally(() => setReady(true))
@@ -110,7 +136,9 @@ export function AppProvider({
 			effectiveUserId,
 			api,
 			ready,
+			wire,
 			refreshSettings,
+			rewireWorker,
 		}),
 		[
 			settings,
@@ -122,7 +150,9 @@ export function AppProvider({
 			effectiveUserId,
 			api,
 			ready,
+			wire,
 			refreshSettings,
+			rewireWorker,
 		],
 	)
 

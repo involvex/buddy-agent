@@ -62,10 +62,14 @@ export interface AppSettings {
 	selectedModel: string
 	modelMode: ModelMode
 	ggufUrl: string
+	/** App-private file:// URI of imported/downloaded GGUF */
+	localModelUri: string
+	/** Display name of the local GGUF */
+	localModelName: string
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-	workerUrl: 'http://127.0.0.1:8787',
+	workerUrl: 'https://buddy-agent.involvex.workers.dev',
 	cliSecret: '',
 	userId: 'default',
 	selectedProvider: 'gemini',
@@ -73,4 +77,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	modelMode: 'cloud',
 	ggufUrl:
 		'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf',
+	localModelUri: '',
+	localModelName: '',
 }
