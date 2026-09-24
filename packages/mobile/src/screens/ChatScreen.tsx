@@ -11,8 +11,8 @@ import {BuddyChatClient, type ChatMessage} from '../chat-client'
 import {TerminalButton} from '../components/TerminalButton'
 import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
-import {generateLocalReply} from '../local-llm'
-import {bodyStyle, colors, screenStyle, spacing} from '../theme'
+import {generateLocalReply, isModelLoaded} from '../local-llm'
+import {bodyStyle, colors, radius, screenStyle, spacing} from '../theme'
 
 function randomId(): string {
 	return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
@@ -33,7 +33,7 @@ export function ChatScreen(): React.JSX.Element {
 		if (isLocal) {
 			clientRef.current?.disconnect()
 			clientRef.current = null
-			setStatus('local')
+			setStatus(isModelLoaded() ? 'local · ready' : 'local · load model first')
 			return
 		}
 
@@ -104,8 +104,8 @@ export function ChatScreen(): React.JSX.Element {
 	}, [input, isLocal, settings.localModelUri])
 
 	const statusColor =
-		status === 'open' || status === 'local'
-			? colors.primary
+		status === 'connected' || status.startsWith('local · ready')
+			? colors.success
 			: status.includes('configure') || status === 'error'
 				? colors.red
 				: colors.cyan
@@ -120,9 +120,9 @@ export function ChatScreen(): React.JSX.Element {
 				style={{
 					paddingHorizontal: spacing.md,
 					paddingVertical: spacing.sm,
-					borderBottomWidth: 2,
-					borderColor: colors.borderBright,
-					backgroundColor: colors.dimFill,
+					borderBottomWidth: 1,
+					borderColor: colors.border,
+					backgroundColor: colors.surface,
 					flexDirection: 'row',
 					alignItems: 'center',
 					gap: spacing.sm,
@@ -132,14 +132,15 @@ export function ChatScreen(): React.JSX.Element {
 					style={{
 						width: 8,
 						height: 8,
+						borderRadius: 4,
 						backgroundColor: statusColor,
 					}}
 				/>
 				<Text
-					style={[bodyStyle, {color: colors.cyan, fontSize: 11, flex: 1}]}
+					style={[bodyStyle, {color: colors.textMuted, fontSize: 12, flex: 1}]}
 					numberOfLines={1}
 				>
-					{effectiveUserId} · {isLocal ? 'LOCAL' : 'WS'} · {status}
+					{effectiveUserId} · {isLocal ? 'Local' : 'Cloud'} · {status}
 				</Text>
 			</View>
 			<FlatList
@@ -153,7 +154,9 @@ export function ChatScreen(): React.JSX.Element {
 							{color: colors.textMuted, marginTop: spacing.xl},
 						]}
 					>
-						{'>'} awaiting input_
+						{isLocal
+							? 'Local mode — load a GGUF under Agents → Models, then send a message.'
+							: 'Send a message to start chatting with Buddy.'}
 					</Text>
 				}
 				renderItem={({item}) => {
@@ -161,28 +164,28 @@ export function ChatScreen(): React.JSX.Element {
 					return (
 						<View
 							style={{
-								borderLeftWidth: 3,
-								borderLeftColor: isUser ? colors.yellow : colors.primary,
-								backgroundColor: isUser
-									? colors.activeYellowFill
-									: colors.activeFill,
+								alignSelf: isUser ? 'flex-end' : 'flex-start',
+								maxWidth: '88%',
+								borderRadius: radius,
+								backgroundColor: isUser ? colors.activeFill : colors.surface,
+								borderWidth: 1,
+								borderColor: isUser ? colors.primary : colors.border,
 								paddingVertical: spacing.sm,
-								paddingHorizontal: spacing.sm,
+								paddingHorizontal: spacing.md,
 							}}
 						>
 							<Text
 								style={[
 									bodyStyle,
 									{
-										color: isUser ? colors.yellow : colors.primary,
-										fontSize: 10,
+										color: isUser ? colors.primary : colors.cyan,
+										fontSize: 11,
 										fontWeight: '700',
-										letterSpacing: 1,
 										marginBottom: 2,
 									},
 								]}
 							>
-								{isUser ? 'YOU' : 'BUDDY'}
+								{isUser ? 'You' : 'Buddy'}
 							</Text>
 							<Text
 								style={[
@@ -201,21 +204,21 @@ export function ChatScreen(): React.JSX.Element {
 					flexDirection: 'row',
 					gap: spacing.sm,
 					padding: spacing.md,
-					borderTopWidth: 2,
-					borderColor: colors.borderBright,
-					backgroundColor: colors.dimFill,
+					borderTopWidth: 1,
+					borderColor: colors.border,
+					backgroundColor: colors.surface,
 					alignItems: 'stretch',
 				}}
 			>
 				<TerminalInput
 					value={input}
 					onChangeText={setInput}
-					placeholder="message..."
+					placeholder="Message…"
 					style={{flex: 1}}
 					onSubmitEditing={() => void send()}
 				/>
 				<TerminalButton
-					label="SEND"
+					label="Send"
 					variant={canSend ? 'active' : 'muted'}
 					disabled={!canSend}
 					onPress={() => void send()}

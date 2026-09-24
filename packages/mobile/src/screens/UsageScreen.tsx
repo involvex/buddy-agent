@@ -38,10 +38,10 @@ export function UsageScreen(): React.JSX.Element {
 	return (
 		<View style={screenStyle}>
 			<View style={{padding: spacing.md, gap: spacing.sm}}>
-				<DiamondLabel>GET /api/usage</DiamondLabel>
+				<DiamondLabel>Usage</DiamondLabel>
 				<Text style={[bodyStyle, {color: colors.cyan}]}>{effectiveUserId}</Text>
 				<TerminalButton
-					label="REFRESH"
+					label="Refresh"
 					onPress={() => void load()}
 				/>
 				{error ? (

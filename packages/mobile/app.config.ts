@@ -67,11 +67,18 @@ export default ({config}: ConfigContext): ExpoConfig => {
 			package: 'com.involvex.buddymobile',
 			adaptiveIcon: {
 				foregroundImage: './assets/adaptive-icon.png',
-				backgroundColor: '#000000',
+				backgroundColor: '#0F1419',
 			},
+			usesCleartextTraffic: true,
 		},
 		plugins: [
 			'expo-document-picker',
+			[
+				'llama.rn',
+				{
+					enableOpenCLAndHexagon: false,
+				},
+			],
 			[
 				'expo-build-properties',
 				{

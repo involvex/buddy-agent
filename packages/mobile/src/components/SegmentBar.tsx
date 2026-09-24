@@ -1,7 +1,7 @@
 import React from 'react'
 import {Pressable, ScrollView, Text, View} from 'react-native'
 
-import {bodyStyle, colors, spacing} from '../theme'
+import {bodyStyle, colors, radius, spacing} from '../theme'
 
 export interface SegmentOption<T extends string> {
 	id: T
@@ -22,9 +22,9 @@ export function SegmentBar<T extends string>({
 	return (
 		<View
 			style={{
-				borderBottomWidth: 2,
-				borderColor: colors.borderBright,
-				backgroundColor: colors.dimFill,
+				borderBottomWidth: 1,
+				borderColor: colors.border,
+				backgroundColor: colors.surface,
 			}}
 		>
 			<ScrollView
@@ -46,25 +46,25 @@ export function SegmentBar<T extends string>({
 							accessibilityRole="button"
 							accessibilityState={{selected: active}}
 							style={{
-								borderWidth: active ? 2 : 1,
-								borderColor: active ? colors.yellow : colors.border,
-								backgroundColor: active ? colors.activeYellowFill : colors.bg,
+								borderWidth: 1,
+								borderColor: active ? colors.primary : colors.border,
+								backgroundColor: active ? colors.activeFill : colors.dimFill,
+								borderRadius: radius,
 								paddingVertical: spacing.xs + 2,
-								paddingHorizontal: spacing.sm,
+								paddingHorizontal: spacing.md,
 							}}
 						>
 							<Text
 								style={[
 									bodyStyle,
 									{
-										fontSize: 11,
+										fontSize: 13,
 										fontWeight: active ? '700' : '500',
-										color: active ? colors.yellow : colors.textMuted,
-										letterSpacing: 0.5,
+										color: active ? colors.primary : colors.textMuted,
 									},
 								]}
 							>
-								◆{opt.label}
+								{opt.label}
 							</Text>
 						</Pressable>
 					)

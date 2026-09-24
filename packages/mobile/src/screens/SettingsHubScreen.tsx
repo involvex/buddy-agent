@@ -9,8 +9,8 @@ import {UsageScreen} from './UsageScreen'
 type SettingsSegment = 'config' | 'usage'
 
 const SEGMENTS = [
-	{id: 'config' as const, label: 'CONFIG'},
-	{id: 'usage' as const, label: 'USAGE'},
+	{id: 'config' as const, label: 'Config'},
+	{id: 'usage' as const, label: 'Usage'},
 ]
 
 export function SettingsHubScreen(): React.JSX.Element {

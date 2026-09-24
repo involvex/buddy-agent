@@ -85,7 +85,7 @@ export function MemoriesScreen(): React.JSX.Element {
 					onSubmitEditing={() => void load()}
 				/>
 				<TerminalButton
-					label="REFRESH"
+					label="Refresh"
 					onPress={() => void load()}
 				/>
 				{error ? (
@@ -156,7 +156,7 @@ export function MemoriesScreen(): React.JSX.Element {
 					placeholder="value"
 				/>
 				<TerminalButton
-					label="SAVE"
+					label="Save"
 					variant="active"
 					onPress={() => void create()}
 				/>

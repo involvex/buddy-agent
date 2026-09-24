@@ -1,68 +1,76 @@
 {
-	"name": "involvexs-buddy-agent",
-	"version": "0.0.1",
-	"private": true,
-	"repository": {
-		"type": "git",
-		"url": "git+https://github.com/involvex/buddy-agent.git"
-	},
-	"author": {
-		"name": "involvex"
-	},
-	"type": "module",
-	"workspaces": [
-		"packages/*"
-	],
-	"scripts": {
-		"android": "bun run --filter @buddy/mobile android",
-		"build:webui": "bun run --filter @buddy/webui build",
-		"check": "bun run format && bun run lint:fix && bun run typecheck && bun run build:webui && bun run check:expo",
-		"check:expo": "bun run scripts/check-expo.ts",
-		"deploy:worker": "bun run --filter @buddy/worker deploy",
-		"format": "prettier . --write",
-		"lint": "eslint packages/agent/src packages/cli/src packages/memory/src packages/platforms/src packages/providers/src packages/shared/src packages/worker/src packages/telegram-notify/src",
-		"lint:fix": "eslint packages/agent/src packages/cli/src packages/memory/src packages/platforms/src packages/providers/src packages/shared/src packages/worker/src packages/telegram-notify/src --fix",
-		"start:cli": "bun run --cwd packages/cli start",
-		"start:mobile": "bun run --filter @buddy/mobile start",
-		"start:notify": "bun run --filter @buddy/telegram-notify start",
-		"start:ui": "bun run --cwd packages/cli start ui",
-		"typecheck": "bun run typecheck:agent && bun run typecheck:cli && bun run typecheck:memory && bun run typecheck:mobile && bun run typecheck:platforms && bun run typecheck:providers && bun run typecheck:shared && bun run typecheck:worker && bun run typecheck:webui",
-		"typecheck:agent": "bun run --filter @buddy/agent typecheck",
-		"typecheck:cli": "bun run --filter @buddy/cli typecheck",
-		"typecheck:memory": "bun run --filter @buddy/memory typecheck",
-		"typecheck:mobile": "bun run --filter @buddy/mobile typecheck",
-		"typecheck:platforms": "bun run --filter @buddy/platforms typecheck",
-		"typecheck:providers": "bun run --filter @buddy/providers typecheck",
-		"typecheck:shared": "bun run --filter @buddy/shared typecheck",
-		"typecheck:webui": "bun run --filter @buddy/webui typecheck",
-		"typecheck:worker": "bun run --filter @buddy/worker typecheck"
-	},
-	"prettier": "@involvex/prettier-config",
-	"overrides": {
-		"@types/react": "19.2.4",
-		"expo-file-system": "57.0.7",
-		"react": "19.2.3",
-		"react-dom": "19.2.3"
-	},
-	"dependencies": {
-		"@tsconfig/bun": "1.0.11"
-	},
-	"devDependencies": {
-		"@involvex/prettier-config": "0.0.6",
-		"@types/bun": "1.3.14",
-		"eslint": "10.11.0",
-		"prettier": "3.9.9",
-		"prettier-plugin-markdown-html": "1.6.1",
-		"prettier-plugin-organize-imports": "4.3.0",
-		"prettier-plugin-packagejson": "3.0.2",
-		"prettier-plugin-prisma": "5.0.0",
-		"prettier-plugin-properties": "0.3.1",
-		"prettier-plugin-sort-imports": "1.8.11",
-		"prettier-plugin-toml": "2.0.6",
-		"prettier-plugin-yaml": "1.3.1",
-		"typescript-eslint": "8.70.1"
-	},
-	"peerDependencies": {
-		"typescript": "6.0.3"
-	}
+  "name": "involvexs-buddy-agent",
+  "version": "0.0.1",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/involvex/buddy-agent.git"
+  },
+  "author": {
+    "name": "involvex"
+  },
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "android": "bun run --filter @buddy/mobile android",
+    "build:webui": "bun run --filter @buddy/webui build",
+    "check": "bun run format && bun run lint:fix && bun run typecheck && bun run build:webui && bun run check:expo",
+    "check:expo": "bun run scripts/check-expo.ts",
+    "deploy:worker": "bun run --filter @buddy/worker deploy",
+    "format": "prettier . --write",
+    "lint": "eslint packages/agent/src packages/cli/src packages/memory/src packages/platforms/src packages/providers/src packages/shared/src packages/worker/src packages/telegram-notify/src",
+    "lint:fix": "eslint packages/agent/src packages/cli/src packages/memory/src packages/platforms/src packages/providers/src packages/shared/src packages/worker/src packages/telegram-notify/src --fix",
+    "start:cli": "bun run --cwd packages/cli start",
+    "start:mobile": "bun run --filter @buddy/mobile start",
+    "start:notify": "bun run --filter @buddy/telegram-notify start",
+    "start:ui": "bun run --cwd packages/cli start ui",
+    "typecheck": "bun run typecheck:agent && bun run typecheck:cli && bun run typecheck:memory && bun run typecheck:mobile && bun run typecheck:platforms && bun run typecheck:providers && bun run typecheck:shared && bun run typecheck:worker && bun run typecheck:webui",
+    "typecheck:agent": "bun run --filter @buddy/agent typecheck",
+    "typecheck:cli": "bun run --filter @buddy/cli typecheck",
+    "typecheck:memory": "bun run --filter @buddy/memory typecheck",
+    "typecheck:mobile": "bun run --filter @buddy/mobile typecheck",
+    "typecheck:platforms": "bun run --filter @buddy/platforms typecheck",
+    "typecheck:providers": "bun run --filter @buddy/providers typecheck",
+    "typecheck:shared": "bun run --filter @buddy/shared typecheck",
+    "typecheck:webui": "bun run --filter @buddy/webui typecheck",
+    "typecheck:worker": "bun run --filter @buddy/worker typecheck"
+  },
+  "prettier": "@involvex/prettier-config",
+  "overrides": {
+    "@types/react": "19.2.4",
+    "expo-file-system": "57.0.7",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "dependencies": {
+    "@tsconfig/bun": "1.0.11"
+  },
+  "devDependencies": {
+    "@involvex/prettier-config": "0.0.6",
+    "@types/bun": "1.3.14",
+    "eslint": "10.11.0",
+    "prettier": "3.9.9",
+    "prettier-plugin-markdown-html": "1.6.1",
+    "prettier-plugin-organize-imports": "4.3.0",
+    "prettier-plugin-packagejson": "3.0.2",
+    "prettier-plugin-prisma": "5.0.0",
+    "prettier-plugin-properties": "0.3.1",
+    "prettier-plugin-sort-imports": "1.8.11",
+    "prettier-plugin-toml": "2.0.6",
+    "prettier-plugin-yaml": "1.3.1",
+    "typescript-eslint": "8.70.1"
+  },
+  "peerDependencies": {
+    "typescript": "6.0.3"
+  },
+  "trustedDependencies": [
+    "@google/genai",
+    "core-js-pure",
+    "esbuild",
+    "llama.rn",
+    "protobufjs",
+    "workerd"
+  ]
 }

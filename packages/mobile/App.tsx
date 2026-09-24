@@ -11,10 +11,10 @@ const navTheme = {
 	colors: {
 		...DarkTheme.colors,
 		background: colors.bg,
-		card: colors.bg,
-		text: colors.primary,
+		card: colors.surface,
+		text: colors.text,
 		border: colors.border,
-		primary: colors.cyan,
+		primary: colors.primary,
 	},
 }
 

@@ -25,7 +25,7 @@ export function TerminalInput({
 		<TextInput
 			editable={editable}
 			placeholderTextColor={colors.textMuted}
-			selectionColor={colors.cyan}
+			selectionColor={colors.primary}
 			cursorColor={colors.primary}
 			onFocus={e => {
 				setFocused(true)
@@ -38,13 +38,13 @@ export function TerminalInput({
 			style={[
 				bodyStyle,
 				{
-					borderWidth: focused ? 2 : 1,
-					borderColor: focused ? colors.cyan : colors.border,
+					borderWidth: 1,
+					borderColor: focused ? colors.primary : colors.border,
 					borderRadius: radius,
-					paddingHorizontal: spacing.sm,
-					paddingVertical: spacing.sm,
-					color: colors.primary,
-					backgroundColor: focused ? colors.activeFill : colors.bg,
+					paddingHorizontal: spacing.md,
+					paddingVertical: spacing.sm + 2,
+					color: colors.text,
+					backgroundColor: focused ? colors.activeFill : colors.dimFill,
 					opacity: editable ? 1 : 0.45,
 				},
 				style,

@@ -5,8 +5,8 @@ import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
 import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
-import {bodyStyle, colors, screenStyle, spacing} from '../theme'
-import {readBuddyExtra} from '../worker-wire'
+import {bodyStyle, colors, panelStyle, screenStyle, spacing} from '../theme'
+import {readBuddyExtra, testWorkerConnection} from '../worker-wire'
 
 export function SettingsScreen(): React.JSX.Element {
 	const {
@@ -30,12 +30,19 @@ export function SettingsScreen(): React.JSX.Element {
 	}, [settings])
 
 	const save = async () => {
-		await updateSettings({
+		const next = {
 			workerUrl: workerUrl.trim().replace(/\/$/, ''),
 			cliSecret: cliSecret.trim(),
 			userId: userId.trim() || 'default',
-		})
-		Alert.alert('Saved', 'Settings stored in AsyncStorage')
+		}
+		await updateSettings(next)
+		const result = await rewireWorker({...settings, ...next})
+		Alert.alert(
+			'Saved',
+			result.apiOk
+				? 'Settings saved — API OK'
+				: `Settings saved.\n${result.detail}`,
+		)
 	}
 
 	const probe = async () => {
@@ -46,16 +53,39 @@ export function SettingsScreen(): React.JSX.Element {
 				workerUrl: workerUrl.trim().replace(/\/$/, ''),
 				cliSecret: cliSecret.trim(),
 			}
+			await updateSettings({
+				workerUrl: patched.workerUrl,
+				cliSecret: patched.cliSecret,
+			})
 			const result = await rewireWorker(patched)
 			setWorkerUrl(result.workerUrl)
 			Alert.alert(
-				result.healthy ? 'Worker online' : 'No healthy worker',
-				`${result.workerUrl}\nsource: ${result.source}`,
+				result.apiOk ? 'Connected' : result.healthy ? 'Partial' : 'Offline',
+				`${result.detail}\n\n${result.workerUrl}\nsource: ${result.source}`,
 			)
 		} finally {
 			setProbing(false)
 		}
 	}
+
+	const testApi = async () => {
+		setProbing(true)
+		try {
+			const result = await testWorkerConnection(
+				workerUrl.trim().replace(/\/$/, ''),
+				cliSecret.trim(),
+			)
+			Alert.alert(result.ok ? 'API OK' : 'API failed', result.message)
+		} finally {
+			setProbing(false)
+		}
+	}
+
+	const statusColor = wire?.apiOk
+		? colors.success
+		: wire?.healthy
+			? colors.yellow
+			: colors.red
 
 	return (
 		<ScrollView
@@ -64,53 +94,64 @@ export function SettingsScreen(): React.JSX.Element {
 		>
 			<DiamondLabel>Worker connection</DiamondLabel>
 			<View
-				style={{
-					marginTop: spacing.sm,
-					borderWidth: 1,
-					borderColor: wire?.healthy ? colors.primary : colors.border,
-					backgroundColor: wire?.healthy ? colors.activeFill : colors.dimFill,
-					padding: spacing.sm,
-					gap: 4,
-				}}
+				style={[
+					panelStyle,
+					{
+						marginTop: spacing.sm,
+						borderColor: statusColor,
+						backgroundColor: wire?.apiOk ? colors.activeFill : colors.dimFill,
+						gap: 4,
+					},
+				]}
 			>
 				<Text
 					style={[
 						bodyStyle,
 						{
-							color: wire?.healthy ? colors.primary : colors.yellow,
-							fontSize: 11,
+							color: statusColor,
+							fontSize: 13,
 							fontWeight: '700',
 						},
 					]}
 				>
-					{wire?.healthy ? '◆ AUTO-WIRED / HEALTHY' : '◆ AUTO-WIRE PENDING'}
+					{wire?.apiOk
+						? 'Connected'
+						: wire?.healthy
+							? 'Reachable (API not OK)'
+							: 'Not connected'}
 				</Text>
-				<Text style={[bodyStyle, {color: colors.cyan, fontSize: 11}]}>
+				<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
 					{settings.workerUrl || '(no url)'}
 				</Text>
-				<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 10}]}>
-					secret:{' '}
+				<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 11}]}>
+					{wire?.detail || 'Probe pending…'}
+				</Text>
+				<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 11}]}>
+					Secret:{' '}
 					{settings.cliSecret
 						? `set (${settings.cliSecret.length} chars)`
 						: baked.cliSecret
-							? 'will load from build env'
-							: 'missing — set CLI_SECRET in repo .env'}
+							? 'available from build env — Save / Probe to apply'
+							: 'missing — paste CLI_SECRET below'}
 				</Text>
 			</View>
 
 			<Text
-				style={[bodyStyle, {color: colors.textMuted, marginTop: spacing.sm}]}
+				style={[
+					bodyStyle,
+					{color: colors.textMuted, marginTop: spacing.sm, fontSize: 13},
+				]}
 			>
-				Defaults match CLI (`BUDDY_AGENT_URL` / `CLI_SECRET` from repo `.env`).
-				Emulator also probes `10.0.2.2:8787`.
+				Defaults come from repo `.env` at prebuild (`BUDDY_AGENT_URL` /
+				`CLI_SECRET`). Emulator also probes `10.0.2.2:8787`.
 			</Text>
 			<Text style={[bodyStyle, {color: colors.cyan, marginTop: spacing.md}]}>
-				effective userId: {effectiveUserId}
+				Effective userId: {effectiveUserId}
 			</Text>
 
 			<View style={{marginTop: spacing.lg, gap: spacing.sm}}>
-				<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
-					WORKER_URL
+				<Text style={[bodyStyle, {color: colors.textMuted, fontWeight: '700'}]}>
+					Worker URL
 				</Text>
 				<TerminalInput
 					value={workerUrl}
@@ -118,8 +159,8 @@ export function SettingsScreen(): React.JSX.Element {
 					autoCapitalize="none"
 					placeholder="https://buddy-agent.involvex.workers.dev"
 				/>
-				<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
-					CLI_SECRET
+				<Text style={[bodyStyle, {color: colors.textMuted, fontWeight: '700'}]}>
+					CLI secret
 				</Text>
 				<TerminalInput
 					value={cliSecret}
@@ -128,8 +169,8 @@ export function SettingsScreen(): React.JSX.Element {
 					secureTextEntry
 					placeholder="matches worker CLI_SECRET"
 				/>
-				<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
-					USER_ID (agent id)
+				<Text style={[bodyStyle, {color: colors.textMuted, fontWeight: '700'}]}>
+					User ID (agent id)
 				</Text>
 				<TerminalInput
 					value={userId}
@@ -138,17 +179,23 @@ export function SettingsScreen(): React.JSX.Element {
 					placeholder="default"
 				/>
 				<TerminalButton
-					label="SAVE"
+					label="Save"
 					variant="active"
 					onPress={() => void save()}
 				/>
 				<TerminalButton
-					label={probing ? 'PROBING…' : 'AUTO-WIRE / PROBE'}
+					label={probing ? 'Testing…' : 'Auto-wire / probe'}
 					disabled={probing}
 					onPress={() => void probe()}
 				/>
 				<TerminalButton
-					label="RELOAD"
+					label="Test API (/api/models)"
+					variant="muted"
+					disabled={probing}
+					onPress={() => void testApi()}
+				/>
+				<TerminalButton
+					label="Reload from storage"
 					variant="muted"
 					onPress={() => void refreshSettings()}
 				/>

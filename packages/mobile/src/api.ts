@@ -7,11 +7,13 @@ import type {
 
 export class ApiError extends Error {
 	readonly status: number
+	readonly url: string
 
-	constructor(message: string, status: number) {
+	constructor(message: string, status: number, url = '') {
 		super(message)
 		this.name = 'ApiError'
 		this.status = status
+		this.url = url
 	}
 }
 
@@ -30,14 +32,41 @@ async function request<T>(
 	path: string,
 	init?: RequestInit,
 ): Promise<T> {
+	if (!baseUrl.trim()) {
+		throw new ApiError('Worker URL is empty — set it in Settings', 0)
+	}
+	if (!secret.trim()) {
+		throw new ApiError(
+			'CLI_SECRET is empty — paste the worker secret in Settings',
+			0,
+		)
+	}
+
 	const url = `${normalizeBase(baseUrl)}${path}`
 	const headers: Record<string, string> = {
 		'Content-Type': 'application/json',
-		'x-cli-secret': secret,
+		'x-cli-secret': secret.trim(),
 		...(init?.headers as Record<string, string> | undefined),
 	}
 
-	const res = await fetch(url, {...init, headers})
+	let res: Response
+	try {
+		const controller = new AbortController()
+		const timer = setTimeout(() => controller.abort(), 15000)
+		res = await fetch(url, {
+			...init,
+			headers,
+			signal: init?.signal ?? controller.signal,
+		})
+		clearTimeout(timer)
+	} catch (err) {
+		const reason =
+			err instanceof Error && err.name === 'AbortError'
+				? 'timeout after 15s'
+				: String(err)
+		throw new ApiError(`Network error (${reason}) for ${url}`, 0, url)
+	}
+
 	const text = await res.text().catch(() => '')
 	let body: unknown = null
 	if (text) {
@@ -56,7 +85,13 @@ async function request<T>(
 			typeof (body as {error: unknown}).error === 'string'
 				? (body as {error: string}).error
 				: `HTTP ${res.status}`
-		throw new ApiError(errMsg, res.status)
+		const hint =
+			res.status === 401
+				? ' (secret mismatch)'
+				: res.status === 503
+					? ' (CLI_SECRET not set on worker)'
+					: ''
+		throw new ApiError(`${errMsg}${hint}`, res.status, url)
 	}
 
 	return body as T

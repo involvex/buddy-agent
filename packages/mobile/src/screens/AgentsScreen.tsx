@@ -54,7 +54,15 @@ export function AgentsScreen(): React.JSX.Element {
 
 	return (
 		<View style={[screenStyle, {padding: spacing.md}]}>
-			<DiamondLabel>Local agent labels → cli:&#123;id&#125;</DiamondLabel>
+			<DiamondLabel>Agents</DiamondLabel>
+			<Text
+				style={[
+					bodyStyle,
+					{color: colors.textMuted, fontSize: 13, marginBottom: spacing.sm},
+				]}
+			>
+				Local labels map to cli:&#123;id&#125; on the worker
+			</Text>
 			<FlatList
 				data={agents}
 				keyExtractor={item => item.id}
@@ -77,7 +85,7 @@ export function AgentsScreen(): React.JSX.Element {
 									},
 								]}
 							>
-								{active ? '◆ ' : ''}
+								{active ? '✓ ' : ''}
 								{item.label}
 							</Text>
 							<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>

@@ -1,27 +1,30 @@
 import React, {type ReactNode} from 'react'
 import {Text, type TextProps} from 'react-native'
 
-import {bodyStyle, colors, diamond} from '../theme'
+import {colors, titleStyle} from '../theme'
 
-type AccentColor = 'primary' | 'cyan' | 'yellow' | 'red' | 'textMuted'
+type AccentColor = 'primary' | 'cyan' | 'yellow' | 'red' | 'textMuted' | 'text'
 
 interface DiamondLabelProps extends TextProps {
 	children: ReactNode
 	accent?: AccentColor
 }
 
+/** Section heading (name kept for call-site compatibility). */
 export function DiamondLabel({
 	children,
-	accent = 'cyan',
+	accent = 'text',
 	style,
 	...rest
 }: DiamondLabelProps): React.JSX.Element {
+	const color = colors[accent]
+
 	return (
 		<Text
-			style={[bodyStyle, {color: colors[accent]}, style]}
+			style={[titleStyle, {color, marginBottom: 4}, style]}
 			{...rest}
 		>
-			{diamond} {children}
+			{children}
 		</Text>
 	)
 }

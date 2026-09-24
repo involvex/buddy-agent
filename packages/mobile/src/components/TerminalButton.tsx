@@ -27,28 +27,28 @@ export function TerminalButton({
 			? {
 					border: colors.red,
 					text: colors.red,
-					fill: '#2A0000',
-					press: '#4A0000',
+					fill: '#2A1518',
+					press: '#3D1C22',
 				}
 			: variant === 'muted'
 				? {
 						border: colors.border,
 						text: colors.textMuted,
 						fill: colors.dimFill,
-						press: colors.activeFill,
+						press: colors.surface,
 					}
 				: variant === 'active'
 					? {
-							border: colors.yellow,
-							text: colors.yellow,
-							fill: colors.activeYellowFill,
-							press: '#3D3200',
+							border: colors.primary,
+							text: colors.text,
+							fill: colors.activeFill,
+							press: colors.pressFill,
 						}
 					: {
 							border: colors.borderBright,
 							text: colors.primary,
-							fill: colors.activeFill,
-							press: colors.pressFill,
+							fill: colors.surface,
+							press: colors.activeFill,
 						}
 
 	return (
@@ -57,12 +57,12 @@ export function TerminalButton({
 			accessibilityRole="button"
 			style={({pressed}) => [
 				{
-					borderWidth: variant === 'active' ? 2 : 1,
+					borderWidth: 1,
 					borderColor: palette.border,
 					borderRadius: radius,
 					paddingVertical: spacing.sm + 2,
 					paddingHorizontal: spacing.md,
-					opacity: disabled ? 0.35 : 1,
+					opacity: disabled ? 0.4 : 1,
 					backgroundColor: pressed ? palette.press : palette.fill,
 				},
 				style,
@@ -75,8 +75,8 @@ export function TerminalButton({
 					{
 						color: palette.text,
 						textAlign: 'center',
-						fontWeight: variant === 'active' ? '700' : '500',
-						letterSpacing: 0.6,
+						fontWeight: variant === 'active' ? '700' : '600',
+						fontSize: 14,
 					},
 				]}
 			>

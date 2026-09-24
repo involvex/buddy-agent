@@ -17,7 +17,14 @@ import {
 	unloadLocalModel,
 	type DownloadProgress,
 } from '../local-llm'
-import {bodyStyle, colors, screenStyle, spacing} from '../theme'
+import {
+	bodyStyle,
+	colors,
+	panelStyle,
+	radius,
+	screenStyle,
+	spacing,
+} from '../theme'
 import type {DiscoveredModels, ProviderId} from '../types'
 
 const PROVIDERS: ProviderId[] = [
@@ -29,7 +36,7 @@ const PROVIDERS: ProviderId[] = [
 ]
 
 export function ModelsScreen(): React.JSX.Element {
-	const {api, settings, updateSettings} = useApp()
+	const {api, settings, updateSettings, wire} = useApp()
 	const [providers, setProviders] = useState<DiscoveredModels[]>([])
 	const [error, setError] = useState<string | null>(null)
 	const [downloading, setDownloading] = useState(false)
@@ -59,7 +66,13 @@ export function ModelsScreen(): React.JSX.Element {
 
 	const loadModels = useCallback(async () => {
 		if (!api) {
-			setError('Configure worker URL + secret')
+			setError(
+				!settings.workerUrl
+					? 'Set Worker URL in Settings'
+					: !settings.cliSecret
+						? 'Set CLI_SECRET in Settings (must match the worker)'
+						: 'API client not ready',
+			)
 			return
 		}
 		setError(null)
@@ -67,9 +80,17 @@ export function ModelsScreen(): React.JSX.Element {
 			const res = await api.getModels()
 			setProviders(res.providers)
 		} catch (err) {
-			setError(err instanceof ApiError ? err.message : String(err))
+			if (err instanceof ApiError) {
+				setError(
+					`${err.message}${err.url ? `\n${err.url}` : ''}${
+						settings.workerUrl ? `\nurl: ${settings.workerUrl}` : ''
+					}`,
+				)
+			} else {
+				setError(String(err))
+			}
 		}
-	}, [api])
+	}, [api, settings.cliSecret, settings.workerUrl])
 
 	useEffect(() => {
 		void loadModels()
@@ -110,22 +131,10 @@ export function ModelsScreen(): React.JSX.Element {
 				selectedModel: imported.name,
 			})
 			await refreshDisk()
-			if (isLocalLlmAvailable()) {
-				setLoadingModel(true)
-				const ok = await loadLocalModel(imported.uri)
-				setModelLoaded(ok)
-				Alert.alert(
-					ok ? 'Model ready' : 'Imported (load failed)',
-					ok
-						? `${imported.name} (${formatBytes(imported.sizeBytes)})`
-						: `${imported.name} was copied. Native load failed — check device RAM / GGUF format.`,
-				)
-			} else {
-				Alert.alert(
-					'Imported',
-					`${imported.name} saved.\nRebuild the app with llama.rn linked to run locally.`,
-				)
-			}
+			Alert.alert(
+				'Imported',
+				`${imported.name} (${formatBytes(imported.sizeBytes)})\n\nTap Load only with a small Q4 GGUF (≤~800 MB). Large models can crash the app (native llama.rn).`,
+			)
 		} catch (err) {
 			Alert.alert('Import failed', String(err))
 		} finally {
@@ -156,11 +165,7 @@ export function ModelsScreen(): React.JSX.Element {
 				selectedModel: name,
 			})
 			await refreshDisk()
-			if (isLocalLlmAvailable()) {
-				const ok = await loadLocalModel(uri)
-				setModelLoaded(ok)
-			}
-			Alert.alert('Download complete', uri)
+			Alert.alert('Download complete', 'Tap Load to initialize the model.')
 		} catch (err) {
 			Alert.alert('Download failed', String(err))
 		} finally {
@@ -168,20 +173,42 @@ export function ModelsScreen(): React.JSX.Element {
 		}
 	}
 
-	const runLoad = async () => {
-		setLoadingModel(true)
-		try {
-			const ok = await loadLocalModel(settings.localModelUri || undefined)
-			setModelLoaded(ok)
-			Alert.alert(
-				ok ? 'Loaded' : 'Load failed',
-				ok
-					? settings.localModelName || settings.localModelUri
-					: 'Is the GGUF imported and llama.rn linked?',
-			)
-		} finally {
-			setLoadingModel(false)
-		}
+	const runLoad = () => {
+		Alert.alert(
+			'Load on-device model?',
+			'llama.rn can crash the whole app if the GGUF is too large or unsupported. Prefer Qwen2.5-0.5B Q4. Continue?',
+			[
+				{text: 'Cancel', style: 'cancel'},
+				{
+					text: 'Load',
+					style: 'destructive',
+					onPress: () => {
+						void (async () => {
+							setLoadingModel(true)
+							setImportStatus('Loading model…')
+							try {
+								const result = await loadLocalModel(
+									settings.localModelUri || undefined,
+									{
+										onProgress: p => setImportStatus(`Loading… ${p}%`),
+									},
+								)
+								setModelLoaded(result.ok)
+								if (result.ok) {
+									Alert.alert('Loaded', settings.localModelName || result.path)
+								} else {
+									Alert.alert('Load failed', result.error)
+								}
+							} finally {
+								setLoadingModel(false)
+								setImportStatus(null)
+								await refreshDisk()
+							}
+						})()
+					},
+				},
+			],
+		)
 	}
 
 	const runUnload = async () => {
@@ -197,14 +224,30 @@ export function ModelsScreen(): React.JSX.Element {
 			style={screenStyle}
 			contentContainerStyle={{padding: spacing.md}}
 		>
-			<DiamondLabel accent="yellow">Cloud models (worker)</DiamondLabel>
+			<DiamondLabel>Cloud models</DiamondLabel>
+			{wire ? (
+				<Text
+					style={[
+						bodyStyle,
+						{
+							fontSize: 12,
+							color: wire.apiOk ? colors.success : colors.textMuted,
+							marginBottom: spacing.xs,
+						},
+					]}
+				>
+					{wire.detail}
+				</Text>
+			) : null}
 			<TerminalButton
-				label="REFRESH MODELS"
+				label="Refresh models"
 				onPress={() => void loadModels()}
 				style={{marginVertical: spacing.sm}}
 			/>
 			{error ? (
-				<Text style={[bodyStyle, {color: colors.red}]}>{error}</Text>
+				<Text style={[bodyStyle, {color: colors.red, fontSize: 13}]}>
+					{error}
+				</Text>
 			) : null}
 
 			{PROVIDERS.map(pid => {
@@ -215,7 +258,12 @@ export function ModelsScreen(): React.JSX.Element {
 						key={pid}
 						style={{marginTop: spacing.md}}
 					>
-						<Text style={[bodyStyle, {color: colors.cyan, fontWeight: '700'}]}>
+						<Text
+							style={[
+								bodyStyle,
+								{color: colors.cyan, fontWeight: '700', fontSize: 13},
+							]}
+						>
 							{pid}
 						</Text>
 						{models.length === 0 ? (
@@ -229,7 +277,7 @@ export function ModelsScreen(): React.JSX.Element {
 								return (
 									<TerminalButton
 										key={`${pid}:${item}`}
-										label={selected ? `◆ ${item}` : item}
+										label={selected ? `✓ ${item}` : item}
 										variant={selected ? 'active' : 'muted'}
 										style={{marginTop: spacing.xs}}
 										onPress={() => void selectCloud(pid, item)}
@@ -244,57 +292,66 @@ export function ModelsScreen(): React.JSX.Element {
 			<View
 				style={{
 					marginTop: spacing.xl,
-					borderTopWidth: 2,
-					borderColor: colors.borderBright,
+					borderTopWidth: 1,
+					borderColor: colors.border,
 					paddingTop: spacing.md,
 					gap: spacing.sm,
 				}}
 			>
-				<DiamondLabel accent="yellow">Local LLM (on-device)</DiamondLabel>
-				<Text style={[bodyStyle, {fontSize: 11, color: colors.textMuted}]}>
-					llama.rn:{' '}
+				<DiamondLabel>Local LLM</DiamondLabel>
+				<Text style={[bodyStyle, {fontSize: 12, color: colors.textMuted}]}>
+					On-device GGUF via llama.rn
 					{localAvailable
-						? 'linked'
-						: 'not linked — rebuild Android after adding llama.rn'}
+						? ' (linked)'
+						: ' — rebuild Android after adding llama.rn'}
+					. Load is experimental; chat will not auto-init.
 				</Text>
 				<View
-					style={{
-						borderWidth: 1,
-						borderColor: modelOnDisk ? colors.primary : colors.border,
-						backgroundColor: modelOnDisk ? colors.activeFill : colors.dimFill,
-						padding: spacing.sm,
-						gap: 4,
-					}}
+					style={[
+						panelStyle,
+						{
+							borderColor: modelOnDisk ? colors.primary : colors.border,
+							backgroundColor: modelOnDisk ? colors.activeFill : colors.dimFill,
+							borderRadius: radius,
+							gap: 4,
+						},
+					]}
 				>
 					<Text
 						style={[
 							bodyStyle,
 							{
 								color: modelOnDisk ? colors.primary : colors.yellow,
-								fontSize: 11,
+								fontSize: 13,
 								fontWeight: '700',
 							},
 						]}
 					>
-						{modelOnDisk ? '◆ GGUF ON DEVICE' : '◆ NO LOCAL MODEL'}
-						{modelLoaded ? ' · LOADED' : ''}
+						{modelOnDisk ? 'GGUF on device' : 'No local model'}
+						{modelLoaded ? ' · in memory' : modelOnDisk ? ' · not loaded' : ''}
 					</Text>
-					<Text style={[bodyStyle, {color: colors.cyan, fontSize: 11}]}>
+					{modelOnDisk && !modelLoaded ? (
+						<Text style={[bodyStyle, {color: colors.yellow, fontSize: 12}]}>
+							File is imported only. Tap Load to init llama.rn (needed before
+							chat). Do not use mmproj-* files — those are vision projectors.
+						</Text>
+					) : null}
+					<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
 						{settings.localModelName || '(none)'} · {formatBytes(modelSize)}
 					</Text>
 					<Text
-						style={[bodyStyle, {color: colors.textMuted, fontSize: 10}]}
+						style={[bodyStyle, {color: colors.textMuted, fontSize: 11}]}
 						numberOfLines={2}
 					>
-						{settings.localModelUri || 'Pick a .gguf from Downloads / Files'}
+						{settings.localModelUri || 'Pick a .gguf from Files'}
 					</Text>
 				</View>
 
 				<TerminalButton
 					label={
 						settings.modelMode === 'local'
-							? '◆ LOCAL MODE (active)'
-							: 'USE LOCAL MODE'
+							? 'Local mode (active)'
+							: 'Use local mode'
 					}
 					variant={settings.modelMode === 'local' ? 'active' : 'primary'}
 					disabled={!modelOnDisk}
@@ -302,26 +359,26 @@ export function ModelsScreen(): React.JSX.Element {
 				/>
 
 				<TerminalButton
-					label={importing ? 'IMPORTING…' : 'PICK GGUF FROM PHONE'}
+					label={importing ? 'Importing…' : 'Pick GGUF from phone'}
 					variant="active"
 					disabled={busy}
 					onPress={() => void runPickImport()}
 				/>
 				{importStatus ? (
-					<Text style={[bodyStyle, {color: colors.cyan, fontSize: 11}]}>
+					<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
 						{importStatus}
 					</Text>
 				) : null}
 
 				<View style={{flexDirection: 'row', gap: spacing.sm}}>
 					<TerminalButton
-						label={loadingModel ? 'LOADING…' : 'LOAD'}
+						label={loadingModel ? 'Loading…' : 'Load'}
 						disabled={busy || !modelOnDisk || !localAvailable}
-						onPress={() => void runLoad()}
+						onPress={runLoad}
 						style={{flex: 1}}
 					/>
 					<TerminalButton
-						label="UNLOAD"
+						label="Unload"
 						variant="muted"
 						disabled={!modelLoaded}
 						onPress={() => void runUnload()}
@@ -332,10 +389,10 @@ export function ModelsScreen(): React.JSX.Element {
 				<Text
 					style={[
 						bodyStyle,
-						{color: colors.textMuted, fontSize: 11, marginTop: spacing.sm},
+						{color: colors.textMuted, fontSize: 12, marginTop: spacing.sm},
 					]}
 				>
-					Or download a small GGUF (uses app storage; large files prefer PICK):
+					Or download a small GGUF:
 				</Text>
 				<TerminalInput
 					value={ggufUrl}
@@ -349,7 +406,7 @@ export function ModelsScreen(): React.JSX.Element {
 					</Text>
 				) : null}
 				<TerminalButton
-					label={downloading ? 'DOWNLOADING…' : 'DOWNLOAD GGUF'}
+					label={downloading ? 'Downloading…' : 'Download GGUF'}
 					variant={downloading ? 'muted' : 'primary'}
 					disabled={busy}
 					onPress={() => void runDownload()}

@@ -5,7 +5,7 @@ import {Pressable, Text, View} from 'react-native'
 import {AgentsHubScreen} from '../screens/AgentsHubScreen'
 import {ChatScreen} from '../screens/ChatScreen'
 import {SettingsHubScreen} from '../screens/SettingsHubScreen'
-import {colors, diamond, fontMono, spacing} from '../theme'
+import {colors, fontSans, radius, spacing} from '../theme'
 
 const Tab = createBottomTabNavigator()
 
@@ -22,24 +22,23 @@ function TabGlyph({
 				minWidth: 72,
 				alignItems: 'center',
 				justifyContent: 'center',
-				paddingVertical: spacing.xs,
+				paddingVertical: spacing.xs + 2,
 				paddingHorizontal: spacing.sm,
-				borderWidth: focused ? 2 : 1,
-				borderColor: focused ? colors.yellow : colors.border,
-				backgroundColor: focused ? colors.activeYellowFill : colors.dimFill,
+				borderRadius: radius,
+				borderWidth: 1,
+				borderColor: focused ? colors.primary : 'transparent',
+				backgroundColor: focused ? colors.activeFill : 'transparent',
 			}}
 		>
 			<Text
 				style={{
-					fontFamily: fontMono,
-					fontSize: 11,
+					fontFamily: fontSans,
+					fontSize: 12,
 					fontWeight: focused ? '700' : '500',
-					letterSpacing: 0.6,
-					color: focused ? colors.yellow : colors.textMuted,
+					color: focused ? colors.primary : colors.textMuted,
 				}}
 				numberOfLines={1}
 			>
-				{diamond}
 				{label}
 			</Text>
 		</View>
@@ -51,24 +50,23 @@ export function RootTabs(): React.ReactElement {
 		<Tab.Navigator
 			screenOptions={{
 				headerStyle: {
-					backgroundColor: colors.bg,
-					borderBottomWidth: 2,
-					borderBottomColor: colors.borderBright,
+					backgroundColor: colors.surface,
+					borderBottomWidth: 1,
+					borderBottomColor: colors.border,
 					elevation: 0,
 					shadowOpacity: 0,
 				},
-				headerTintColor: colors.yellow,
+				headerTintColor: colors.text,
 				headerTitleStyle: {
-					fontFamily: fontMono,
-					fontSize: 15,
+					fontFamily: fontSans,
+					fontSize: 17,
 					fontWeight: '700',
-					letterSpacing: 1.2,
 				},
 				tabBarShowLabel: false,
 				tabBarStyle: {
-					backgroundColor: colors.bg,
-					borderTopWidth: 2,
-					borderTopColor: colors.borderBright,
+					backgroundColor: colors.surface,
+					borderTopWidth: 1,
+					borderTopColor: colors.border,
 					height: 64,
 					paddingTop: spacing.sm,
 					paddingBottom: spacing.sm,
@@ -106,10 +104,10 @@ export function RootTabs(): React.ReactElement {
 				name="Chat"
 				component={ChatScreen}
 				options={{
-					title: '◆ CHAT',
+					title: 'Chat',
 					tabBarIcon: ({focused}) => (
 						<TabGlyph
-							label="CHAT"
+							label="Chat"
 							focused={focused}
 						/>
 					),
@@ -119,10 +117,10 @@ export function RootTabs(): React.ReactElement {
 				name="Agents"
 				component={AgentsHubScreen}
 				options={{
-					title: '◆ AGENTS',
+					title: 'Agents',
 					tabBarIcon: ({focused}) => (
 						<TabGlyph
-							label="AGENTS"
+							label="Agents"
 							focused={focused}
 						/>
 					),
@@ -132,10 +130,10 @@ export function RootTabs(): React.ReactElement {
 				name="Settings"
 				component={SettingsHubScreen}
 				options={{
-					title: '◆ SETTINGS',
+					title: 'Settings',
 					tabBarIcon: ({focused}) => (
 						<TabGlyph
-							label="SETTINGS"
+							label="Settings"
 							focused={focused}
 						/>
 					),

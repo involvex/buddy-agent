@@ -1,32 +1,34 @@
 import {Platform, type TextStyle, type ViewStyle} from 'react-native'
 
+/** Traditional Material-style dark palette (not terminal green). */
 export const colors = {
-	bg: '#000000',
-	primary: '#00FF00',
-	cyan: '#00FFFF',
-	yellow: '#FFD700',
-	red: '#FF4444',
-	text: '#00FF00',
-	textMuted: '#007A00',
-	border: '#00AA22',
-	borderBright: '#00FF33',
-	surface: '#0A0A0A',
-	/** Selected / focused control fill */
-	activeFill: '#003B00',
-	/** Pressed control fill */
-	pressFill: '#005500',
-	/** Inactive tab / muted chip fill */
-	dimFill: '#0A120A',
-	/** Soft yellow wash for active tab */
-	activeYellowFill: '#2A2200',
+	bg: '#0F1419',
+	primary: '#4DA3FF',
+	cyan: '#7EB8FF',
+	yellow: '#E8B84A',
+	red: '#F07178',
+	text: '#E7ECF3',
+	textMuted: '#8B9BB4',
+	border: '#2C3A4F',
+	borderBright: '#3D5270',
+	surface: '#1A2332',
+	activeFill: '#1E3A5F',
+	pressFill: '#254A75',
+	dimFill: '#151C27',
+	activeYellowFill: '#3A3218',
+	success: '#3DD68C',
 } as const
 
-export const radius = 0
+export const radius = 10
 
-export const fontMono = Platform.select({
-	android: 'monospace',
-	default: 'monospace',
+export const fontSans = Platform.select({
+	android: 'sans-serif',
+	ios: 'System',
+	default: 'System',
 })
+
+/** Kept for older imports; UI uses system sans. */
+export const fontMono = fontSans
 
 export const spacing = {
 	xs: 4,
@@ -40,6 +42,7 @@ export const theme = {
 	colors,
 	radius,
 	fontMono,
+	fontSans,
 	spacing,
 } as const
 
@@ -58,44 +61,43 @@ export const panelStyle: ViewStyle = {
 
 export const panelActiveStyle: ViewStyle = {
 	backgroundColor: colors.activeFill,
-	borderWidth: 2,
-	borderColor: colors.yellow,
+	borderWidth: 1,
+	borderColor: colors.primary,
 	borderRadius: radius,
 	padding: spacing.md,
 }
 
 export const labelStyle: TextStyle = {
-	fontFamily: fontMono,
-	fontSize: 12,
+	fontFamily: fontSans,
+	fontSize: 13,
 	color: colors.cyan,
-	letterSpacing: 0.5,
+	fontWeight: '600',
 }
 
 export const bodyStyle: TextStyle = {
-	fontFamily: fontMono,
-	fontSize: 14,
+	fontFamily: fontSans,
+	fontSize: 15,
 	color: colors.text,
-	lineHeight: 20,
+	lineHeight: 22,
 }
 
 export const titleStyle: TextStyle = {
-	fontFamily: fontMono,
-	fontSize: 16,
-	color: colors.yellow,
+	fontFamily: fontSans,
+	fontSize: 17,
+	color: colors.text,
 	fontWeight: '700',
-	letterSpacing: 1,
 }
 
 export const inputStyle: TextStyle = {
-	fontFamily: fontMono,
-	fontSize: 14,
-	color: colors.primary,
+	fontFamily: fontSans,
+	fontSize: 15,
+	color: colors.text,
 	borderWidth: 1,
 	borderColor: colors.border,
 	borderRadius: radius,
-	paddingHorizontal: spacing.sm,
-	paddingVertical: spacing.sm,
-	backgroundColor: colors.bg,
+	paddingHorizontal: spacing.md,
+	paddingVertical: spacing.sm + 2,
+	backgroundColor: colors.dimFill,
 }
 
-export const diamond = '◆'
+export const diamond = ''

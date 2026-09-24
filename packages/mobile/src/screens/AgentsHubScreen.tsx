@@ -11,10 +11,10 @@ import {UsageScreen} from './UsageScreen'
 type AgentsSegment = 'agents' | 'memory' | 'models' | 'usage'
 
 const SEGMENTS = [
-	{id: 'agents' as const, label: 'AGENTS'},
-	{id: 'memory' as const, label: 'MEM'},
-	{id: 'models' as const, label: 'MDL'},
-	{id: 'usage' as const, label: 'USG'},
+	{id: 'agents' as const, label: 'Agents'},
+	{id: 'memory' as const, label: 'Memory'},
+	{id: 'models' as const, label: 'Models'},
+	{id: 'usage' as const, label: 'Usage'},
 ]
 
 export function AgentsHubScreen(): React.JSX.Element {
