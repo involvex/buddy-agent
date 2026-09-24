@@ -1,5 +1,5 @@
-import React, {useCallback, useEffect, useState} from 'react'
-import {Alert, ScrollView, Text, View} from 'react-native'
+import React, {useCallback, useEffect, useMemo, useState} from 'react'
+import {Alert, Pressable, ScrollView, Text, View} from 'react-native'
 
 import {ApiError} from '../api'
 import {DiamondLabel} from '../components/DiamondLabel'
@@ -25,7 +25,8 @@ import {
 	screenStyle,
 	spacing,
 } from '../theme'
-import type {DiscoveredModels, ProviderId} from '../types'
+import type {FavoriteModel, ProviderId} from '../types'
+import {isFavorite, type DiscoveredModels} from '../types'
 
 const PROVIDERS: ProviderId[] = [
 	'gemini',
@@ -52,6 +53,8 @@ export function ModelsScreen(): React.JSX.Element {
 	useEffect(() => {
 		setGgufUrl(settings.ggufUrl)
 	}, [settings.ggufUrl])
+
+	const favorites = settings.favoriteModels ?? []
 
 	const refreshDisk = useCallback(async () => {
 		const info = await getLocalModelInfo(settings.localModelUri || undefined)
@@ -96,6 +99,16 @@ export function ModelsScreen(): React.JSX.Element {
 		void loadModels()
 	}, [loadModels])
 
+	const toggleFavorite = async (
+		provider: ProviderId | 'local',
+		model: string,
+	) => {
+		const next: FavoriteModel[] = isFavorite(favorites, provider, model)
+			? favorites.filter(f => !(f.provider === provider && f.model === model))
+			: [...favorites, {provider, model}]
+		await updateSettings({favoriteModels: next})
+	}
+
 	const selectCloud = async (provider: ProviderId, model: string) => {
 		await updateSettings({
 			modelMode: 'cloud',
@@ -111,6 +124,13 @@ export function ModelsScreen(): React.JSX.Element {
 			selectedModel: settings.localModelName || 'local-gguf',
 		})
 	}
+
+	const pinnedCloud = useMemo(() => {
+		return favorites.filter(
+			(f): f is FavoriteModel & {provider: ProviderId} =>
+				f.provider !== 'local',
+		)
+	}, [favorites])
 
 	const runPickImport = async () => {
 		setImporting(true)
@@ -133,7 +153,7 @@ export function ModelsScreen(): React.JSX.Element {
 			await refreshDisk()
 			Alert.alert(
 				'Imported',
-				`${imported.name} (${formatBytes(imported.sizeBytes)})\n\nTap Load only with a small Q4 GGUF (≤~800 MB). Large models can crash the app (native llama.rn).`,
+				`${imported.name} (${formatBytes(imported.sizeBytes)})\n\nTap Load with an Instruct GGUF (not mmproj). Uncensored chat GGUFs are supported.`,
 			)
 		} catch (err) {
 			Alert.alert('Import failed', String(err))
@@ -176,7 +196,7 @@ export function ModelsScreen(): React.JSX.Element {
 	const runLoad = () => {
 		Alert.alert(
 			'Load on-device model?',
-			'llama.rn can crash the whole app if the GGUF is too large or unsupported. Prefer Qwen2.5-0.5B Q4. Continue?',
+			'llama.rn can crash the whole app if the GGUF is too large or unsupported. Prefer a small Instruct Q4 (≤~800 MB). Continue?',
 			[
 				{text: 'Cancel', style: 'cancel'},
 				{
@@ -218,12 +238,114 @@ export function ModelsScreen(): React.JSX.Element {
 
 	const localAvailable = isLocalLlmAvailable()
 	const busy = downloading || importing || loadingModel
+	const localName = settings.localModelName || 'local-gguf'
+	const localFav = isFavorite(favorites, 'local', localName)
+
+	const renderModelRow = (
+		provider: ProviderId,
+		item: string,
+		opts?: {compact?: boolean},
+	) => {
+		const selected =
+			settings.modelMode === 'cloud' &&
+			settings.selectedProvider === provider &&
+			settings.selectedModel === item
+		const fav = isFavorite(favorites, provider, item)
+		return (
+			<View
+				key={`${provider}:${item}`}
+				style={{
+					flexDirection: 'row',
+					alignItems: 'center',
+					gap: spacing.xs,
+					marginTop: spacing.xs,
+				}}
+			>
+				<TerminalButton
+					label={selected ? `✓ ${item}` : item}
+					variant={selected ? 'active' : 'muted'}
+					style={{flex: 1}}
+					onPress={() => void selectCloud(provider, item)}
+				/>
+				<Pressable
+					accessibilityRole="button"
+					accessibilityLabel={fav ? 'Unpin favorite' : 'Pin favorite'}
+					onPress={() => void toggleFavorite(provider, item)}
+					style={{
+						width: opts?.compact ? 40 : 44,
+						height: 40,
+						borderRadius: radius,
+						borderWidth: 1,
+						borderColor: fav ? colors.yellow : colors.border,
+						backgroundColor: fav ? colors.activeYellowFill : colors.dimFill,
+						alignItems: 'center',
+						justifyContent: 'center',
+					}}
+				>
+					<Text
+						style={{
+							color: fav ? colors.yellow : colors.textMuted,
+							fontSize: 16,
+						}}
+					>
+						{fav ? '★' : '☆'}
+					</Text>
+				</Pressable>
+			</View>
+		)
+	}
 
 	return (
 		<ScrollView
 			style={screenStyle}
 			contentContainerStyle={{padding: spacing.md}}
 		>
+			<DiamondLabel>Favorites</DiamondLabel>
+			{pinnedCloud.length === 0 && !localFav ? (
+				<Text
+					style={[
+						bodyStyle,
+						{color: colors.textMuted, fontSize: 12, marginBottom: spacing.sm},
+					]}
+				>
+					Tap ★ next to a model to pin it here.
+				</Text>
+			) : (
+				<View style={{marginBottom: spacing.md, gap: spacing.xs}}>
+					{localFav ? (
+						<View style={{flexDirection: 'row', gap: spacing.xs}}>
+							<TerminalButton
+								label={
+									settings.modelMode === 'local'
+										? `✓ Local · ${localName}`
+										: `Local · ${localName}`
+								}
+								variant={settings.modelMode === 'local' ? 'active' : 'muted'}
+								style={{flex: 1}}
+								disabled={!modelOnDisk}
+								onPress={() => void selectLocal()}
+							/>
+							<Pressable
+								onPress={() => void toggleFavorite('local', localName)}
+								style={{
+									width: 44,
+									height: 40,
+									borderRadius: radius,
+									borderWidth: 1,
+									borderColor: colors.yellow,
+									backgroundColor: colors.activeYellowFill,
+									alignItems: 'center',
+									justifyContent: 'center',
+								}}
+							>
+								<Text style={{color: colors.yellow, fontSize: 16}}>★</Text>
+							</Pressable>
+						</View>
+					) : null}
+					{pinnedCloud.map(f => renderModelRow(f.provider, f.model))}
+				</View>
+			)}
+
 			<DiamondLabel>Cloud models</DiamondLabel>
 			{wire ? (
 				<Text
@@ -269,22 +391,21 @@ export function ModelsScreen(): React.JSX.Element {
 						{models.length === 0 ? (
 							<Text style={[bodyStyle, {color: colors.textMuted}]}>—</Text>
 						) : (
-							models.map(item => {
-								const selected =
-									settings.modelMode === 'cloud' &&
-									settings.selectedProvider === pid &&
-									settings.selectedModel === item
-								return (
-									<TerminalButton
-										key={`${pid}:${item}`}
-										label={selected ? `✓ ${item}` : item}
-										variant={selected ? 'active' : 'muted'}
-										style={{marginTop: spacing.xs}}
-										onPress={() => void selectCloud(pid, item)}
-									/>
-								)
-							})
+							models
+								.slice(0, 40)
+								.map(item => renderModelRow(pid, item, {compact: true}))
 						)}
+						{models.length > 40 ? (
+							<Text
+								style={[
+									bodyStyle,
+									{color: colors.textMuted, fontSize: 11, marginTop: 4},
+								]}
+							>
+								Showing 40 of {models.length} — pin favorites to keep them
+								handy.
+							</Text>
+						) : null}
 					</View>
 				)
 			})}
@@ -300,11 +421,10 @@ export function ModelsScreen(): React.JSX.Element {
 			>
 				<DiamondLabel>Local LLM</DiamondLabel>
 				<Text style={[bodyStyle, {fontSize: 12, color: colors.textMuted}]}>
-					On-device GGUF via llama.rn
-					{localAvailable
-						? ' (linked)'
-						: ' — rebuild Android after adding llama.rn'}
-					. Load is experimental; chat will not auto-init.
+					Chat GGUFs work (including uncensored Instruct). mmproj-* files are
+					vision adapters for multimodal models — they are not standalone LLMs,
+					so they cannot be loaded alone.
+					{localAvailable ? '' : ' Rebuild Android after adding llama.rn.'}
 				</Text>
 				<View
 					style={[
@@ -332,8 +452,8 @@ export function ModelsScreen(): React.JSX.Element {
 					</Text>
 					{modelOnDisk && !modelLoaded ? (
 						<Text style={[bodyStyle, {color: colors.yellow, fontSize: 12}]}>
-							File is imported only. Tap Load to init llama.rn (needed before
-							chat). Do not use mmproj-* files — those are vision projectors.
+							Imported only — tap Load before chat. Status updates when you
+							return to Chat.
 						</Text>
 					) : null}
 					<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
@@ -347,16 +467,60 @@ export function ModelsScreen(): React.JSX.Element {
 					</Text>
 				</View>
 
+				<View style={{flexDirection: 'row', gap: spacing.sm}}>
+					<TerminalButton
+						label={
+							settings.modelMode === 'local'
+								? 'Local mode (active)'
+								: 'Use local mode'
+						}
+						variant={settings.modelMode === 'local' ? 'active' : 'primary'}
+						disabled={!modelOnDisk}
+						onPress={() => void selectLocal()}
+						style={{flex: 1}}
+					/>
+					<Pressable
+						disabled={!modelOnDisk}
+						onPress={() => void toggleFavorite('local', localName)}
+						style={{
+							width: 48,
+							borderRadius: radius,
+							borderWidth: 1,
+							borderColor: localFav ? colors.yellow : colors.border,
+							backgroundColor: localFav
+								? colors.activeYellowFill
+								: colors.dimFill,
+							alignItems: 'center',
+							justifyContent: 'center',
+							opacity: modelOnDisk ? 1 : 0.4,
+						}}
+					>
+						<Text
+							style={{
+								color: localFav ? colors.yellow : colors.textMuted,
+								fontSize: 18,
+							}}
+						>
+							{localFav ? '★' : '☆'}
+						</Text>
+					</Pressable>
+				</View>
+
 				<TerminalButton
 					label={
-						settings.modelMode === 'local'
-							? 'Local mode (active)'
-							: 'Use local mode'
+						settings.localUncensored
+							? 'Uncensored local prompt (on)'
+							: 'Uncensored local prompt (off)'
 					}
-					variant={settings.modelMode === 'local' ? 'active' : 'primary'}
-					disabled={!modelOnDisk}
-					onPress={() => void selectLocal()}
+					variant={settings.localUncensored ? 'active' : 'muted'}
+					onPress={() =>
+						void updateSettings({localUncensored: !settings.localUncensored})
+					}
 				/>
+				<Text style={[bodyStyle, {fontSize: 11, color: colors.textMuted}]}>
+					On = softer Buddy system prompt for uncensored GGUFs. Off = standard
+					Buddy brain. No cloud safety filter is applied on-device either way.
+				</Text>
 
 				<TerminalButton
 					label={importing ? 'Importing…' : 'Pick GGUF from phone'}
@@ -392,7 +556,7 @@ export function ModelsScreen(): React.JSX.Element {
 						{color: colors.textMuted, fontSize: 12, marginTop: spacing.sm},
 					]}
 				>
-					Or download a small GGUF:
+					Or download a small Instruct GGUF:
 				</Text>
 				<TerminalInput
 					value={ggufUrl}

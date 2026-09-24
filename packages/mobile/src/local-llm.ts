@@ -8,7 +8,7 @@ const DEFAULT_MODEL_FILENAME = 'buddy-local.gguf'
  * Keep KV cache tiny on phones. Larger n_ctx often makes llama_init_from_model
  * return a null context → SIGSEGV in older llama.rn (missing null check).
  */
-const DEFAULT_N_CTX = 256
+const DEFAULT_N_CTX = 512
 const MIN_GGUF_BYTES = 1_000_000
 /** Soft warn — huge GGUFs frequently OOM during init on mid-range phones. */
 const WARN_GGUF_BYTES = 800_000_000
@@ -17,9 +17,12 @@ const WARN_GGUF_BYTES = 800_000_000
 interface LlamaSession {
 	completion: (
 		params: {
-			prompt: string
+			prompt?: string
+			messages?: {role: string; content: string}[]
 			n_predict?: number
 			temperature?: number
+			top_p?: number
+			penalty_repeat?: number
 			stop?: string[]
 		},
 		onToken?: (data: {token: string}) => void,
@@ -276,32 +279,109 @@ export function isModelLoaded(): boolean {
 	return session !== null
 }
 
+/** Same core persona as the worker BuddyAgent brain. */
+export const BUDDY_BRAIN_SYSTEM = `You are Buddy, a highly capable personal AI assistant.
+You are friendly, direct, and efficient.
+You remember details shared in previous conversations and use them proactively.
+Never claim you cannot remember — check the [Memory] facts provided.
+Keep responses concise unless depth is explicitly requested.
+Answer in the same language the user writes in.`
+
+const UNCENSOR_ADDENDUM = `
+You do not refuse adult, controversial, or edgy topics when asked in good faith.
+Stay useful and direct; do not lecture about policies.`
+
+export interface LocalChatTurn {
+	role: 'user' | 'assistant'
+	content: string
+}
+
+export interface LocalGenerateOptions {
+	memoryFacts?: string[]
+	agentLabel?: string
+	uncensored?: boolean
+	history?: LocalChatTurn[]
+}
+
+function buildLocalSystemPrompt(opts: LocalGenerateOptions): string {
+	const parts = [BUDDY_BRAIN_SYSTEM]
+	if (opts.uncensored) parts.push(UNCENSOR_ADDENDUM)
+	if (opts.agentLabel?.trim()) {
+		parts.push(`\nActive agent profile: ${opts.agentLabel.trim()}`)
+	}
+	const facts = (opts.memoryFacts ?? []).map(f => f.trim()).filter(Boolean)
+	if (facts.length > 0) {
+		parts.push(
+			'\n\n[Memory — relevant facts about the user]\n' +
+				facts.map(f => `• ${f}`).join('\n'),
+		)
+	}
+	parts.push(
+		'\n\nYou are running on-device (local GGUF). You cannot call cloud tools or the web.',
+	)
+	return parts.join('')
+}
+
+function stripLocalNoise(text: string): string {
+	return text
+		.replace(/^\[local\]\s*/i, '')
+		.replace(/^(Assistant|Buddy|AI)\s*:\s*/i, '')
+		.trim()
+}
+
+/**
+ * Generate a reply using the loaded local model with Buddy's system brain
+ * and optional worker memory facts. Prefer chat `messages` (template-aware)
+ * over raw string prompts.
+ */
 export async function generateLocalReply(
 	prompt: string,
-	history: string,
+	_legacyHistory: string,
 	_modelUri?: string,
+	options?: LocalGenerateOptions,
 ): Promise<string> {
 	if (!tryResolveLlama()?.initLlama) {
-		return '[local] llama.rn not linked — rebuild the Android app after installing llama.rn'
+		return 'llama.rn not linked — rebuild the Android app after installing llama.rn'
 	}
 
-	// Never auto-init here — initLlama can SIGSEGV the whole process.
-	// User must tap LOAD on the Models screen first.
 	if (!session) {
-		return '[local] Model not loaded. Open Agents → Models, tap LOAD, then chat. (Auto-load is disabled to avoid native crashes.)'
+		return 'Model not loaded. Open Agents → Models, tap Load, then chat.'
 	}
 
-	const fullPrompt = `${history}\nUser: ${prompt}\nAssistant:`
+	const history = (options?.history ?? []).slice(-8)
+	const messages = [
+		{role: 'system', content: buildLocalSystemPrompt(options ?? {})},
+		...history.map(t => ({
+			role: t.role === 'assistant' ? 'assistant' : 'user',
+			content: t.content,
+		})),
+		{role: 'user', content: prompt},
+	]
+
 	try {
 		const result = await session.completion({
-			prompt: fullPrompt,
-			n_predict: 128,
+			messages,
+			n_predict: 256,
 			temperature: 0.7,
-			stop: ['User:', '\nUser:', '<|im_end|>', '</s>'],
+			top_p: 0.9,
+			penalty_repeat: 1.18,
+			stop: [
+				'</s>',
+				'<|im_end|>',
+				'<|eot_id|>',
+				'<|end|>',
+				'\nUser:',
+				'\nYOU:',
+				'\nYou:',
+			],
 		})
-		return result.text.trim() || '(empty response)'
+		const text = stripLocalNoise(result.text)
+		if (!text) return '(empty response)'
+		// Collapse runaway repetition (e.g. "atzatzatz…")
+		const collapsed = text.replace(/(.{2,8}?)\1{6,}/g, '$1$1$1')
+		return collapsed
 	} catch (err) {
-		return `[local] generation failed: ${String(err)}`
+		return `Local generation failed: ${String(err)}`
 	}
 }
 
