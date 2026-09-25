@@ -193,6 +193,10 @@ export async function upsertUserFact(
 	sourceMsgId?: string,
 ): Promise<void> {
 	const now = Math.floor(Date.now() / 1000)
+	// user_facts.user_id REFERENCES users(id) — ensure parent row exists first.
+	const platform = userId.includes(':') ? userId.split(':')[0]! : 'cli'
+	await upsertUser(db, userId, platform)
+
 	await db
 		.prepare(
 			`INSERT INTO user_facts
@@ -200,6 +204,7 @@ export async function upsertUserFact(
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?7)
        ON CONFLICT(user_id, key) DO UPDATE SET
          value      = ?5,
+         category   = ?3,
          source_msg = COALESCE(?6, source_msg),
          updated_at = ?7`,
 		)

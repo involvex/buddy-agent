@@ -120,9 +120,16 @@ export function AppProvider({
 		async (id: string) => {
 			setActiveAgentIdState(id)
 			await saveActiveAgentId(id)
-			await updateSettings({userId: id})
+			const agent = agents.find(a => a.id === id)
+			const patch: Partial<AppSettings> = {userId: id}
+			if (agent?.defaultModel) {
+				patch.selectedProvider = agent.defaultModel.provider
+				patch.selectedModel = agent.defaultModel.model
+				patch.modelMode = agent.defaultModel.modelMode
+			}
+			await updateSettings(patch)
 		},
-		[updateSettings],
+		[agents, updateSettings],
 	)
 
 	const value = useMemo(

@@ -9,6 +9,7 @@ import {
 	upsertConversation,
 	upsertUsageStat as upsertUsageStatD1,
 	upsertUser,
+	upsertUserFact,
 } from '@buddy/memory'
 import {
 	callProvider,
@@ -383,7 +384,16 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				break
 			}
 			case 'cli': {
-				this.broadcast(JSON.stringify({type: 'reply', text}))
+				const id = crypto.randomUUID()
+				// Progressive deltas so the mobile client can stream the reply.
+				this.broadcast(JSON.stringify({type: 'reply_start', id}))
+				const parts = text.split(/(\s+)/).filter(p => p.length > 0)
+				let acc = ''
+				for (const part of parts) {
+					acc += part
+					this.broadcast(JSON.stringify({type: 'reply_delta', id, text: acc}))
+				}
+				this.broadcast(JSON.stringify({type: 'reply', id, text}))
 				break
 			}
 			default:
@@ -414,6 +424,22 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				await this.sendReply(
 					incoming,
 					`❓ Unknown command. Send /help to see available commands.`,
+				)
+				return
+			}
+
+			// Natural "remember …" → shared worker brain (D1 + Supermemory + DO)
+			const naturalRemember = parseRememberIntent(text)
+			if (naturalRemember) {
+				await this.persistRememberFact(
+					incoming.platform,
+					userId,
+					naturalRemember,
+					'natural',
+				)
+				await this.sendReply(
+					incoming,
+					`✅ Stored in Buddy brain: "<i>${naturalRemember}</i>"`,
 				)
 				return
 			}
@@ -885,14 +911,8 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 		if (lower.startsWith('/remember ')) {
 			const fact = text.slice('/remember '.length).trim()
 			if (fact) {
-				const sm = new SupermemoryClient(this.env.SUPERMEMORY_API_KEY)
-				const memId = await this.resolveMemoryUserId(msg.platform, userId)
-				await sm.store(memId, fact, {source: 'explicit'})
-				this.sql`
-          INSERT INTO user_facts (id, category, key, value)
-          VALUES (${crypto.randomUUID()}, 'explicit', 'manual', ${fact})
-        `
-				await this.sendReply(msg, `✅ Stored: "<i>${fact}</i>"`)
+				await this.persistRememberFact(msg.platform, userId, fact, 'explicit')
+				await this.sendReply(msg, `✅ Stored in Buddy brain: "<i>${fact}</i>"`)
 			}
 			return true
 		}
@@ -1248,16 +1268,49 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 		return canonical
 	}
 
-	private async extractFacts(
+	/**
+	 * Persist a fact to D1 (shared brain), Supermemory, and DO SQLite so
+	 * Memories UI, Telegram/Discord/CLI, and local chat all see the same data.
+	 */
+	private async persistRememberFact(
+		platform: string,
 		userId: string,
+		fact: string,
+		source: 'explicit' | 'auto' | 'natural',
+	): Promise<void> {
+		const trimmed = fact.trim().slice(0, 500)
+		if (!trimmed) return
+
+		const d1UserId = `${platform}:${userId}`
+		const memId = await this.resolveMemoryUserId(platform, userId)
+		const sm = new SupermemoryClient(this.env.SUPERMEMORY_API_KEY)
+		const key = `${source}-${Date.now().toString(36)}`
+		const category = source === 'auto' ? 'auto' : 'explicit'
+
+		await Promise.all([
+			sm.store(memId, trimmed, {source, userId: memId}),
+			upsertUserFact(this.env.BUDDY_DB, d1UserId, category, key, trimmed),
+		])
+
+		this.sql`
+      INSERT INTO user_facts (id, category, key, value)
+      VALUES (${crypto.randomUUID()}, ${category}, ${key}, ${trimmed})
+    `
+		logger.info('Stored remember fact', {d1UserId, source, fact: trimmed})
+	}
+
+	private async extractFacts(
+		canonicalUserId: string,
 		text: string,
 		sm: SupermemoryClient,
 	): Promise<void> {
+		// Skip if already handled as an explicit natural remember.
+		if (parseRememberIntent(text)) return
+
 		// Simple heuristic: detect self-description patterns and store them.
 		const patterns: RegExp[] = [
 			/i(?:'m| am) (.{5,80})/i,
 			/i (?:have|own|use|prefer|work at|live in) (.{5,80})/i,
-			/remember that (.{5,120})/i,
 			/my (.{3,40}) is (.{3,80})/i,
 		]
 
@@ -1265,10 +1318,34 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 			const m = text.match(re)
 			if (m) {
 				const fact = m[0].slice(0, 200)
-				await sm.store(userId, fact, {source: 'auto', userId})
+				await sm.store(canonicalUserId, fact, {
+					source: 'auto',
+					userId: canonicalUserId,
+				})
+				// canonicalUserId is already platform:user (or linked id) — use for D1.
+				await upsertUserFact(
+					this.env.BUDDY_DB,
+					canonicalUserId,
+					'auto',
+					`auto-${Date.now().toString(36)}`,
+					fact,
+				)
+				this.sql`
+          INSERT INTO user_facts (id, category, key, value)
+          VALUES (${crypto.randomUUID()}, 'auto', 'extracted', ${fact})
+        `
 				logger.info('Auto-stored fact', {fact})
 				break // store at most one fact per message
 			}
 		}
 	}
+}
+
+/** Match "remember …" / "please remember that …" (not /remember). */
+function parseRememberIntent(text: string): string | null {
+	const trimmed = text.trim()
+	if (!trimmed || trimmed.startsWith('/')) return null
+	const m = trimmed.match(/^(?:please\s+)?remember(?:\s+that)?\s+(.+)$/i)
+	const fact = m?.[1]?.trim()
+	return fact && fact.length >= 2 ? fact.slice(0, 500) : null
 }

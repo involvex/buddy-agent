@@ -20,6 +20,7 @@ export function SettingsScreen(): React.JSX.Element {
 	const [workerUrl, setWorkerUrl] = useState(settings.workerUrl)
 	const [cliSecret, setCliSecret] = useState(settings.cliSecret)
 	const [userId, setUserId] = useState(settings.userId)
+	const [hfToken, setHfToken] = useState(settings.hfToken ?? '')
 	const [probing, setProbing] = useState(false)
 	const baked = readBuddyExtra()
 
@@ -27,6 +28,7 @@ export function SettingsScreen(): React.JSX.Element {
 		setWorkerUrl(settings.workerUrl)
 		setCliSecret(settings.cliSecret)
 		setUserId(settings.userId)
+		setHfToken(settings.hfToken ?? '')
 	}, [settings])
 
 	const save = async () => {
@@ -34,6 +36,7 @@ export function SettingsScreen(): React.JSX.Element {
 			workerUrl: workerUrl.trim().replace(/\/$/, ''),
 			cliSecret: cliSecret.trim(),
 			userId: userId.trim() || 'default',
+			hfToken: hfToken.trim(),
 		}
 		await updateSettings(next)
 		const result = await rewireWorker({...settings, ...next})
@@ -178,6 +181,20 @@ export function SettingsScreen(): React.JSX.Element {
 					autoCapitalize="none"
 					placeholder="default"
 				/>
+				<Text style={[bodyStyle, {color: colors.textMuted, fontWeight: '700'}]}>
+					Hugging Face token (optional)
+				</Text>
+				<TerminalInput
+					value={hfToken}
+					onChangeText={setHfToken}
+					autoCapitalize="none"
+					secureTextEntry
+					placeholder="hf_… for gated / private GGUFs"
+				/>
+				<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 11}]}>
+					Used by Agents → Models → HF browser. Create a read token at
+					huggingface.co/settings/tokens.
+				</Text>
 				<TerminalButton
 					label="Save"
 					variant="active"

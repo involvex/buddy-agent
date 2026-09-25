@@ -7,9 +7,11 @@ export interface ChatMessage {
 	text: string
 	timestamp: number
 	pending?: boolean
+	streaming?: boolean
 }
 
 type MessageHandler = (msg: ChatMessage) => void
+type DeltaHandler = (id: string, text: string, done: boolean) => void
 type StatusHandler = (status: ConnectionStatus) => void
 
 const HTML_TAG_RE = /<[^>]+>/g
@@ -25,12 +27,15 @@ function randomId(): string {
 export class BuddyChatClient {
 	private ws: WebSocket | null = null
 	private onMessage: MessageHandler
+	private onDelta: DeltaHandler | null
 	private onStatus: StatusHandler
 	private wsUrl: string
 	private secret: string
 	private reconnectTimer: ReturnType<typeof setTimeout> | null = null
 	private reconnectDelay = 2000
 	private closed = false
+	/** Track in-flight stream ids from the worker */
+	private streamIds = new Set<string>()
 
 	constructor(opts: {
 		workerUrl: string
@@ -38,6 +43,7 @@ export class BuddyChatClient {
 		secret: string
 		onMessage: MessageHandler
 		onStatus: StatusHandler
+		onDelta?: DeltaHandler
 	}) {
 		const base = opts.workerUrl.replace(/^http/, 'ws').replace(/\/$/, '')
 		const uid = opts.userId.startsWith('cli:')
@@ -47,6 +53,7 @@ export class BuddyChatClient {
 		this.secret = opts.secret
 		this.onMessage = opts.onMessage
 		this.onStatus = opts.onStatus
+		this.onDelta = opts.onDelta ?? null
 	}
 
 	connect(): void {
@@ -72,14 +79,36 @@ export class BuddyChatClient {
 				const data = JSON.parse(String(event.data)) as {
 					type: string
 					text?: string
+					id?: string
+				}
+				if (data.type === 'reply_start' && typeof data.id === 'string') {
+					this.streamIds.add(data.id)
+					this.onDelta?.(data.id, '', false)
+					return
+				}
+				if (
+					data.type === 'reply_delta' &&
+					typeof data.id === 'string' &&
+					typeof data.text === 'string'
+				) {
+					this.streamIds.add(data.id)
+					this.onDelta?.(data.id, stripHtml(data.text), false)
+					return
 				}
 				if (data.type === 'reply' && typeof data.text === 'string') {
-					this.onMessage({
-						id: randomId(),
-						role: 'buddy',
-						text: stripHtml(data.text),
-						timestamp: Date.now(),
-					})
+					const id = data.id ?? randomId()
+					const text = stripHtml(data.text)
+					if (this.streamIds.has(id) || this.onDelta) {
+						this.streamIds.delete(id)
+						this.onDelta?.(id, text, true)
+					} else {
+						this.onMessage({
+							id,
+							role: 'buddy',
+							text,
+							timestamp: Date.now(),
+						})
+					}
 				}
 			} catch {
 				// ignore malformed messages
@@ -114,6 +143,7 @@ export class BuddyChatClient {
 		}
 		this.ws?.close()
 		this.ws = null
+		this.streamIds.clear()
 	}
 
 	private scheduleReconnect(): void {

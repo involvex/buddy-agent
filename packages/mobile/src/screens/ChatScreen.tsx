@@ -1,12 +1,20 @@
 import {useFocusEffect} from '@react-navigation/native'
+import {
+	ExpoSpeechRecognitionModule,
+	useSpeechRecognitionEvent,
+} from 'expo-speech-recognition'
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
+	Alert,
 	FlatList,
 	KeyboardAvoidingView,
+	Linking,
 	Modal,
+	PermissionsAndroid,
 	Platform,
 	Pressable,
 	ScrollView,
+	Share,
 	Text,
 	View,
 } from 'react-native'
@@ -17,13 +25,16 @@ import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
 import {
 	generateLocalReply,
+	isLocalLlmAvailable,
 	isLocalModelDownloaded,
 	isModelLoaded,
+	loadLocalModel,
+	subscribeModelLoadState,
 	type LocalChatTurn,
 } from '../local-llm'
 import {bodyStyle, colors, radius, screenStyle, spacing} from '../theme'
-import type {FavoriteModel, ProviderId} from '../types'
-import {favoriteKey} from '../types'
+import type {FavoriteModel, ModelMode, ProviderId} from '../types'
+import {favoriteKey, pushRecentModel, shouldEscalateToCloud} from '../types'
 
 function randomId(): string {
 	return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`
@@ -39,34 +50,75 @@ function shortModelLabel(
 	return `${provider} · ${short}`
 }
 
+function formatTranscript(messages: ChatMessage[]): string {
+	return messages
+		.map(m => `${m.role === 'user' ? 'You' : 'Buddy'}: ${m.text}`)
+		.join('\n\n')
+}
+
+/** Match "remember …" / "please remember that …" for worker-brain storage. */
+function parseRememberIntent(text: string): string | null {
+	const trimmed = text.trim()
+	if (!trimmed || trimmed.startsWith('/')) return null
+	const m = trimmed.match(/^(?:please\s+)?remember(?:\s+that)?\s+(.+)$/i)
+	const fact = m?.[1]?.trim()
+	return fact && fact.length >= 2 ? fact.slice(0, 500) : null
+}
+
 export function ChatScreen(): React.JSX.Element {
-	const {settings, updateSettings, effectiveUserId, api, agents, activeAgentId} =
-		useApp()
+	const {
+		settings,
+		updateSettings,
+		effectiveUserId,
+		api,
+		agents,
+		activeAgentId,
+		setAgents,
+	} = useApp()
 	const [messages, setMessages] = useState<ChatMessage[]>([])
 	const [input, setInput] = useState('')
 	const [status, setStatus] = useState<string>('idle')
 	const [pickerOpen, setPickerOpen] = useState(false)
+	const [pickerSearch, setPickerSearch] = useState('')
 	const [localOnDisk, setLocalOnDisk] = useState(false)
+	const [localReady, setLocalReady] = useState(isModelLoaded())
+	const [listening, setListening] = useState(false)
+	const [editTarget, setEditTarget] = useState<ChatMessage | null>(null)
+	const [editDraft, setEditDraft] = useState('')
+	const [busy, setBusy] = useState(false)
+	const [loadingModel, setLoadingModel] = useState(false)
 	const clientRef = useRef<BuddyChatClient | null>(null)
 	const turnsRef = useRef<LocalChatTurn[]>([])
+	const streamMapRef = useRef<Map<string, string>>(new Map())
+	const messagesRef = useRef<ChatMessage[]>([])
 
-	const isLocal = settings.modelMode === 'local'
-	const canSend = input.trim().length > 0
+	useEffect(() => {
+		messagesRef.current = messages
+	}, [messages])
+
+	const mode = settings.modelMode
+	const canSend = input.trim().length > 0 && !busy
 	const agentLabel =
 		agents.find(a => a.id === activeAgentId)?.label ?? activeAgentId
 
-	const activeLabel = shortModelLabel(
-		settings.selectedProvider,
-		settings.selectedModel ||
-			(isLocal ? settings.localModelName || 'GGUF' : '(none)'),
-	)
+	const activeLabel = useMemo(() => {
+		const base = shortModelLabel(
+			settings.selectedProvider,
+			settings.selectedModel ||
+				(settings.selectedProvider === 'local'
+					? settings.localModelName || 'GGUF'
+					: '(none)'),
+		)
+		if (mode === 'hybrid') return `Hybrid · ${base}`
+		return base
+	}, [settings, mode])
 
 	const pickerOptions = useMemo(() => {
 		const opts: FavoriteModel[] = []
 		const seen = new Set<string>()
 		const push = (fav: FavoriteModel) => {
 			const key = favoriteKey(fav)
-			if (seen.has(key)) return
+			if (seen.has(key) || !fav.model.trim()) return
 			seen.add(key)
 			opts.push(fav)
 		}
@@ -75,43 +127,81 @@ export function ChatScreen(): React.JSX.Element {
 			provider: settings.selectedProvider,
 			model:
 				settings.selectedModel ||
-				(settings.modelMode === 'local'
+				(settings.selectedProvider === 'local'
 					? settings.localModelName || 'local-gguf'
-					: settings.selectedModel),
+					: ''),
 		})
-
-		for (const fav of settings.favoriteModels ?? []) {
-			push(fav)
+		for (const fav of settings.recentModels ?? []) push(fav)
+		for (const fav of settings.favoriteModels ?? []) push(fav)
+		if (localOnDisk) {
+			push({
+				provider: 'local',
+				model: settings.localModelName || 'local-gguf',
+			})
 		}
-
-		if (localOnDisk && settings.localModelName) {
-			push({provider: 'local', model: settings.localModelName})
-		} else if (localOnDisk) {
-			push({provider: 'local', model: 'local-gguf'})
-		}
-
-		return opts.filter(o => o.model.trim().length > 0)
+		return opts
 	}, [settings, localOnDisk])
 
-	const refreshLocalStatus = useCallback(() => {
-		if (!isLocal) return
-		setStatus(isModelLoaded() ? 'local · ready' : 'local · load model first')
-	}, [isLocal])
+	const filteredPickerOptions = useMemo(() => {
+		const q = pickerSearch.trim().toLowerCase()
+		if (!q) return pickerOptions
+		return pickerOptions.filter(
+			o =>
+				o.model.toLowerCase().includes(q) ||
+				o.provider.toLowerCase().includes(q),
+		)
+	}, [pickerOptions, pickerSearch])
+
+	const refreshLocalDisk = useCallback(() => {
+		void isLocalModelDownloaded(settings.localModelUri || undefined).then(
+			setLocalOnDisk,
+		)
+	}, [settings.localModelUri])
+
+	const refreshStatus = useCallback(() => {
+		if (mode === 'local') {
+			setStatus(localReady ? 'local · ready' : 'local · load model first')
+			return
+		}
+		if (mode === 'hybrid') {
+			setStatus(
+				localReady
+					? 'hybrid · local+cloud'
+					: 'hybrid · cloud only (load local optional)',
+			)
+		}
+	}, [mode, localReady])
+
+	useEffect(() => {
+		return subscribeModelLoadState(loaded => {
+			setLocalReady(loaded)
+		})
+	}, [])
 
 	useFocusEffect(
 		useCallback(() => {
-			refreshLocalStatus()
-			void isLocalModelDownloaded(settings.localModelUri || undefined).then(
-				setLocalOnDisk,
-			)
-		}, [refreshLocalStatus, settings.localModelUri]),
+			refreshLocalDisk()
+			refreshStatus()
+		}, [refreshLocalDisk, refreshStatus]),
 	)
 
 	useEffect(() => {
-		if (isLocal) {
+		refreshStatus()
+	}, [refreshStatus])
+
+	useSpeechRecognitionEvent('result', event => {
+		const transcript = event.results[0]?.transcript?.trim()
+		if (transcript) setInput(transcript)
+	})
+	useSpeechRecognitionEvent('end', () => setListening(false))
+	useSpeechRecognitionEvent('error', () => setListening(false))
+
+	useEffect(() => {
+		const wantCloudSocket = mode === 'cloud' || mode === 'hybrid'
+		if (!wantCloudSocket) {
 			clientRef.current?.disconnect()
 			clientRef.current = null
-			refreshLocalStatus()
+			refreshStatus()
 			return
 		}
 
@@ -127,7 +217,42 @@ export function ChatScreen(): React.JSX.Element {
 			onMessage: msg => {
 				setMessages(prev => [...prev, msg])
 			},
-			onStatus: s => setStatus(s),
+			onDelta: (id, text, done) => {
+				streamMapRef.current.set(id, text)
+				setMessages(prev => {
+					const idx = prev.findIndex(m => m.id === id)
+					if (idx === -1) {
+						return [
+							...prev,
+							{
+								id,
+								role: 'buddy',
+								text: text || '…',
+								timestamp: Date.now(),
+								pending: !done,
+								streaming: !done,
+							},
+						]
+					}
+					const next = [...prev]
+					next[idx] = {
+						...next[idx]!,
+						text: text || next[idx]!.text,
+						pending: !done,
+						streaming: !done,
+					}
+					return next
+				})
+				if (done) streamMapRef.current.delete(id)
+			},
+			onStatus: s => {
+				if (mode === 'cloud') setStatus(s)
+				else if (mode === 'hybrid') {
+					setStatus(
+						localReady ? `hybrid · ws ${s}` : `hybrid · cloud ${s} (no local)`,
+					)
+				}
+			},
 		})
 		clientRef.current = client
 		client.connect()
@@ -137,103 +262,527 @@ export function ChatScreen(): React.JSX.Element {
 			clientRef.current = null
 		}
 	}, [
-		isLocal,
+		mode,
 		settings.workerUrl,
 		settings.cliSecret,
 		effectiveUserId,
-		refreshLocalStatus,
+		localReady,
+		refreshStatus,
 	])
+
+	const rememberModel = async (
+		provider: ProviderId | 'local',
+		model: string,
+		modelMode: ModelMode,
+	) => {
+		await updateSettings({
+			modelMode,
+			selectedProvider: provider,
+			selectedModel: model,
+			recentModels: pushRecentModel(settings.recentModels ?? [], {
+				provider,
+				model,
+			}),
+		})
+	}
 
 	const applyModel = async (fav: FavoriteModel) => {
 		if (fav.provider === 'local') {
-			await updateSettings({
-				modelMode: 'local',
-				selectedProvider: 'local',
-				selectedModel: fav.model || settings.localModelName || 'local-gguf',
-			})
+			await rememberModel(
+				'local',
+				fav.model || settings.localModelName || 'local-gguf',
+				mode === 'hybrid' ? 'hybrid' : 'local',
+			)
 		} else {
-			await updateSettings({
-				modelMode: 'cloud',
-				selectedProvider: fav.provider,
-				selectedModel: fav.model,
-			})
+			await rememberModel(
+				fav.provider,
+				fav.model,
+				mode === 'hybrid' ? 'hybrid' : 'cloud',
+			)
 		}
 		setPickerOpen(false)
+	}
+
+	const clearThread = () => {
+		Alert.alert('New chat?', 'Clear the current thread on this device.', [
+			{text: 'Cancel', style: 'cancel'},
+			{
+				text: 'Clear',
+				style: 'destructive',
+				onPress: () => {
+					setMessages([])
+					turnsRef.current = []
+					streamMapRef.current.clear()
+				},
+			},
+		])
+	}
+
+	const exportThread = async () => {
+		if (messages.length === 0) {
+			Alert.alert('Nothing to export')
+			return
+		}
+		try {
+			await Share.share({
+				title: 'Buddy chat',
+				message: formatTranscript(messages),
+			})
+		} catch (err) {
+			Alert.alert('Share failed', String(err))
+		}
+	}
+
+	const toggleVoice = async () => {
+		try {
+			if (listening) {
+				ExpoSpeechRecognitionModule.stop()
+				setListening(false)
+				return
+			}
+
+			// Android: ensure RECORD_AUDIO system dialog fires before speech APIs.
+			if (Platform.OS === 'android') {
+				const mic = await PermissionsAndroid.request(
+					PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+					{
+						title: 'Microphone permission',
+						message:
+							'Buddy needs the microphone for voice input so it can turn speech into text.',
+						buttonPositive: 'Allow',
+						buttonNegative: 'Deny',
+					},
+				)
+				if (mic !== PermissionsAndroid.RESULTS.GRANTED) {
+					Alert.alert(
+						'Microphone blocked',
+						'Enable Microphone in Android Settings → Apps → Buddy Mobile → Permissions, then try again.',
+						[
+							{text: 'Cancel', style: 'cancel'},
+							{
+								text: 'Open settings',
+								onPress: () => void Linking.openSettings(),
+							},
+						],
+					)
+					return
+				}
+			}
+
+			const micPerm =
+				await ExpoSpeechRecognitionModule.requestMicrophonePermissionsAsync()
+			if (!micPerm.granted) {
+				Alert.alert(
+					'Microphone permission required',
+					'Allow microphone access for voice input.',
+					[
+						{text: 'Cancel', style: 'cancel'},
+						{
+							text: 'Open settings',
+							onPress: () => void Linking.openSettings(),
+						},
+					],
+				)
+				return
+			}
+
+			const speechPerm =
+				await ExpoSpeechRecognitionModule.requestSpeechRecognizerPermissionsAsync()
+			if (!speechPerm.granted) {
+				Alert.alert(
+					'Speech recognition permission required',
+					'Allow speech recognition so Buddy can transcribe your voice.',
+					[
+						{text: 'Cancel', style: 'cancel'},
+						{
+							text: 'Open settings',
+							onPress: () => void Linking.openSettings(),
+						},
+					],
+				)
+				return
+			}
+
+			const combined =
+				await ExpoSpeechRecognitionModule.requestPermissionsAsync()
+			if (!combined.granted) {
+				Alert.alert(
+					'Voice permission denied',
+					'Mic / speech permission is still missing. Rebuild the app after updating permissions, or enable them in system settings.',
+					[
+						{text: 'Cancel', style: 'cancel'},
+						{
+							text: 'Open settings',
+							onPress: () => void Linking.openSettings(),
+						},
+					],
+				)
+				return
+			}
+
+			setListening(true)
+			ExpoSpeechRecognitionModule.start({
+				lang: 'en-US',
+				interimResults: true,
+				continuous: false,
+			})
+		} catch (err) {
+			setListening(false)
+			Alert.alert('Voice input failed', String(err))
+		}
+	}
+
+	const runChatLoad = () => {
+		if (!isLocalLlmAvailable()) {
+			Alert.alert(
+				'llama.rn missing',
+				'Rebuild the Android app after installing llama.rn.',
+			)
+			return
+		}
+		if (!localOnDisk) {
+			Alert.alert(
+				'No local model',
+				'Import or download a GGUF under Agents → Models first.',
+			)
+			return
+		}
+		Alert.alert(
+			'Load on-device model?',
+			'llama.rn can crash the app if the GGUF is too large. Prefer a small Instruct Q4.',
+			[
+				{text: 'Cancel', style: 'cancel'},
+				{
+					text: 'Load',
+					style: 'destructive',
+					onPress: () => {
+						void (async () => {
+							setLoadingModel(true)
+							setStatus('local · loading…')
+							try {
+								const result = await loadLocalModel(
+									settings.localModelUri || undefined,
+								)
+								setLocalReady(result.ok)
+								if (result.ok) {
+									setStatus('local · ready')
+									Alert.alert('Loaded', settings.localModelName || result.path)
+								} else {
+									setStatus('local · load failed')
+									Alert.alert('Load failed', result.error)
+								}
+							} finally {
+								setLoadingModel(false)
+							}
+						})()
+					},
+				},
+			],
+		)
+	}
+
+	const saveAgentDefault = async () => {
+		const next = agents.map(a =>
+			a.id === activeAgentId
+				? {
+						...a,
+						defaultModel: {
+							provider: settings.selectedProvider,
+							model:
+								settings.selectedModel ||
+								settings.localModelName ||
+								'local-gguf',
+							modelMode: settings.modelMode,
+						},
+					}
+				: a,
+		)
+		await setAgents(next)
+		Alert.alert('Saved', `Default model stored for agent “${agentLabel}”.`)
+	}
+
+	const syncTurns = (msgs: ChatMessage[]) => {
+		turnsRef.current = msgs
+			.filter(m => !m.pending && m.text.trim().length > 0)
+			.map(m => ({
+				role: (m.role === 'user' ? 'user' : 'assistant') as
+					'user' | 'assistant',
+				content: m.text,
+			}))
+			.slice(-16)
+	}
+
+	const runLocal = async (
+		text: string,
+		pendingId: string,
+		historyOverride?: LocalChatTurn[],
+	) => {
+		let memoryFacts: string[] = []
+		if (api) {
+			try {
+				const mem = await api.getMemories(effectiveUserId)
+				memoryFacts = mem.facts
+					.slice(0, 12)
+					.map(f => `${f.category}/${f.key}: ${f.value}`)
+			} catch {
+				/* offline */
+			}
+		}
+
+		const history = historyOverride ?? turnsRef.current
+		const reply = await generateLocalReply(text, '', undefined, {
+			history,
+			memoryFacts,
+			agentLabel,
+			uncensored: settings.localUncensored,
+			onToken: partial => {
+				setMessages(prev =>
+					prev.map(m =>
+						m.id === pendingId
+							? {
+									...m,
+									text: partial || '…',
+									pending: true,
+									streaming: true,
+								}
+							: m,
+					),
+				)
+			},
+		})
+
+		turnsRef.current = [
+			...history,
+			{role: 'user' as const, content: text},
+			{role: 'assistant' as const, content: reply},
+		].slice(-16)
+
+		setMessages(prev =>
+			prev.map(m =>
+				m.id === pendingId
+					? {...m, text: reply, pending: false, streaming: false}
+					: m,
+			),
+		)
+	}
+
+	/** Send a user prompt (optionally without adding another user bubble). */
+	const dispatchPrompt = async (
+		text: string,
+		opts?: {skipUserBubble?: boolean; historyOverride?: LocalChatTurn[]},
+	) => {
+		const trimmed = text.trim()
+		if (!trimmed || busy) return
+		setBusy(true)
+		try {
+			if (!opts?.skipUserBubble) {
+				const userMsg: ChatMessage = {
+					id: randomId(),
+					role: 'user',
+					text: trimmed,
+					timestamp: Date.now(),
+				}
+				setMessages(prev => [...prev, userMsg])
+			}
+
+			// "remember …" → worker D1 brain (shared across platforms / Memories UI)
+			const rememberFact = parseRememberIntent(trimmed)
+			if (rememberFact) {
+				const pendingId = randomId()
+				setMessages(prev => [
+					...prev,
+					{
+						id: pendingId,
+						role: 'buddy',
+						text: 'Saving to Buddy brain…',
+						timestamp: Date.now(),
+						pending: true,
+					},
+				])
+				try {
+					if (!api) throw new Error('Worker not configured')
+					const key = `remember-${Date.now().toString(36)}`
+					await api.createMemory({
+						userId: effectiveUserId,
+						category: 'explicit',
+						key,
+						value: rememberFact,
+					})
+					setMessages(prev =>
+						prev.map(m =>
+							m.id === pendingId
+								? {
+										...m,
+										text: `✅ Stored in Buddy brain: “${rememberFact}”`,
+										pending: false,
+									}
+								: m,
+						),
+					)
+				} catch (err) {
+					setMessages(prev =>
+						prev.map(m =>
+							m.id === pendingId
+								? {
+										...m,
+										text: `Could not store memory: ${String(err)}`,
+										pending: false,
+									}
+								: m,
+						),
+					)
+				}
+				return
+			}
+
+			const preferLocal =
+				mode === 'local' ||
+				(mode === 'hybrid' && localReady && !shouldEscalateToCloud(trimmed))
+
+			if (preferLocal) {
+				if (!isModelLoaded()) {
+					if (mode === 'hybrid' && clientRef.current) {
+						clientRef.current.send(trimmed)
+						return
+					}
+					const pendingId = randomId()
+					setMessages(prev => [
+						...prev,
+						{
+							id: pendingId,
+							role: 'buddy',
+							text: 'Model not loaded. Open Agents → Models and tap Load.',
+							timestamp: Date.now(),
+						},
+					])
+					return
+				}
+
+				const pendingId = randomId()
+				setMessages(prev => [
+					...prev,
+					{
+						id: pendingId,
+						role: 'buddy',
+						text: '…',
+						timestamp: Date.now(),
+						pending: true,
+						streaming: true,
+					},
+				])
+				await runLocal(trimmed, pendingId, opts?.historyOverride)
+				return
+			}
+
+			if (mode === 'hybrid' && !clientRef.current) {
+				const pendingId = randomId()
+				setMessages(prev => [
+					...prev,
+					{
+						id: pendingId,
+						role: 'buddy',
+						text: 'Cloud socket not connected — check Settings / CLI_SECRET.',
+						timestamp: Date.now(),
+					},
+				])
+				return
+			}
+
+			clientRef.current?.send(trimmed)
+		} finally {
+			setBusy(false)
+		}
 	}
 
 	const send = useCallback(async () => {
 		const text = input.trim()
 		if (!text) return
-
-		const userMsg: ChatMessage = {
-			id: randomId(),
-			role: 'user',
-			text,
-			timestamp: Date.now(),
-		}
-		setMessages(prev => [...prev, userMsg])
 		setInput('')
-
-		if (isLocal) {
-			const pendingId = randomId()
-			setMessages(prev => [
-				...prev,
-				{
-					id: pendingId,
-					role: 'buddy',
-					text: '…',
-					timestamp: Date.now(),
-					pending: true,
-				},
-			])
-
-			let memoryFacts: string[] = []
-			if (api) {
-				try {
-					const mem = await api.getMemories(effectiveUserId)
-					memoryFacts = mem.facts
-						.slice(0, 12)
-						.map(f => `${f.category}/${f.key}: ${f.value}`)
-				} catch {
-					/* offline brain still works without memory */
-				}
-			}
-
-			const reply = await generateLocalReply(text, '', undefined, {
-				history: turnsRef.current,
-				memoryFacts,
-				agentLabel,
-				uncensored: settings.localUncensored,
-			})
-
-			turnsRef.current = [
-				...turnsRef.current,
-				{role: 'user' as const, content: text},
-				{role: 'assistant' as const, content: reply},
-			].slice(-16)
-
-			setMessages(prev =>
-				prev.map(m =>
-					m.id === pendingId ? {...m, text: reply, pending: false} : m,
-				),
-			)
-			refreshLocalStatus()
-			return
-		}
-
-		clientRef.current?.send(text)
+		await dispatchPrompt(text)
 	}, [
 		input,
-		isLocal,
+		mode,
+		localReady,
 		settings.localUncensored,
 		api,
 		effectiveUserId,
 		agentLabel,
-		refreshLocalStatus,
+		busy,
 	])
 
+	const openEdit = (msg: ChatMessage) => {
+		if (msg.role !== 'user' || msg.pending || busy) return
+		setEditTarget(msg)
+		setEditDraft(msg.text)
+	}
+
+	const submitEdit = async () => {
+		const target = editTarget
+		const nextText = editDraft.trim()
+		if (!target || !nextText) return
+		setEditTarget(null)
+
+		const idx = messagesRef.current.findIndex(m => m.id === target.id)
+		if (idx < 0) return
+
+		const kept = messagesRef.current.slice(0, idx)
+		const edited: ChatMessage = {
+			...target,
+			text: nextText,
+			timestamp: Date.now(),
+		}
+		const nextMsgs = [...kept, edited]
+		setMessages(nextMsgs)
+		syncTurns(kept)
+		await dispatchPrompt(nextText, {
+			skipUserBubble: true,
+			historyOverride: turnsRef.current,
+		})
+	}
+
+	const regenerateAt = async (buddyMsg: ChatMessage) => {
+		if (buddyMsg.role !== 'buddy' || buddyMsg.pending || busy) return
+		const list = messagesRef.current
+		const idx = list.findIndex(m => m.id === buddyMsg.id)
+		if (idx < 0) return
+
+		let userIdx = -1
+		for (let i = idx - 1; i >= 0; i--) {
+			if (list[i]?.role === 'user') {
+				userIdx = i
+				break
+			}
+		}
+		if (userIdx < 0) {
+			Alert.alert('Cannot regenerate', 'No prior user message found.')
+			return
+		}
+
+		const userMsg = list[userIdx]!
+		const kept = list.slice(0, userIdx + 1)
+		setMessages(kept)
+		syncTurns(kept.slice(0, userIdx))
+		await dispatchPrompt(userMsg.text, {
+			skipUserBubble: true,
+			historyOverride: turnsRef.current,
+		})
+	}
+
+	const regenerateLast = async () => {
+		const list = messagesRef.current
+		for (let i = list.length - 1; i >= 0; i--) {
+			if (list[i]?.role === 'buddy' && !list[i]?.pending) {
+				await regenerateAt(list[i]!)
+				return
+			}
+		}
+		Alert.alert('Nothing to regenerate')
+	}
+
 	const statusColor =
-		status === 'connected' || status.startsWith('local · ready')
+		status === 'connected' ||
+		status.includes('ready') ||
+		status.includes('local+cloud')
 			? colors.success
 			: status.includes('configure') ||
 				  status === 'error' ||
@@ -280,13 +829,99 @@ export function ChatScreen(): React.JSX.Element {
 						numberOfLines={1}
 					>
 						{effectiveUserId} · {status}
-						{isLocal && settings.localUncensored ? ' · uncensored' : ''}
+						{settings.localUncensored && localReady ? ' · uncensored' : ''}
 					</Text>
+					<Pressable
+						onPress={clearThread}
+						hitSlop={8}
+					>
+						<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
+							New
+						</Text>
+					</Pressable>
+					<Pressable
+						onPress={() => void regenerateLast()}
+						hitSlop={8}
+						disabled={busy}
+					>
+						<Text
+							style={[
+								bodyStyle,
+								{
+									color: busy ? colors.textMuted : colors.cyan,
+									fontSize: 12,
+								},
+							]}
+						>
+							Regen
+						</Text>
+					</Pressable>
+					<Pressable
+						onPress={() => void exportThread()}
+						hitSlop={8}
+					>
+						<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
+							Share
+						</Text>
+					</Pressable>
 				</View>
+				{(mode === 'local' ||
+					mode === 'hybrid' ||
+					settings.selectedProvider === 'local') &&
+				localOnDisk &&
+				!localReady ? (
+					<TerminalButton
+						label={loadingModel ? 'Loading model…' : 'Load local model'}
+						variant="active"
+						disabled={loadingModel}
+						onPress={runChatLoad}
+					/>
+				) : null}
+				{(mode === 'local' || settings.selectedProvider === 'local') &&
+				localReady ? (
+					<Pressable
+						onPress={() =>
+							void updateSettings({
+								localUncensored: !settings.localUncensored,
+							})
+						}
+						style={{
+							alignSelf: 'flex-start',
+							borderWidth: 1,
+							borderColor: settings.localUncensored
+								? colors.yellow
+								: colors.border,
+							backgroundColor: settings.localUncensored
+								? colors.activeYellowFill
+								: colors.dimFill,
+							borderRadius: radius,
+							paddingHorizontal: spacing.sm,
+							paddingVertical: 4,
+						}}
+					>
+						<Text
+							style={[
+								bodyStyle,
+								{
+									color: settings.localUncensored
+										? colors.yellow
+										: colors.textMuted,
+									fontSize: 11,
+									fontWeight: '700',
+								},
+							]}
+						>
+							{settings.localUncensored ? 'Uncensored: on' : 'Uncensored: off'}
+						</Text>
+					</Pressable>
+				) : null}
 				<Pressable
 					accessibilityRole="button"
 					accessibilityLabel="Swap active model"
-					onPress={() => setPickerOpen(true)}
+					onPress={() => {
+						setPickerSearch('')
+						setPickerOpen(true)
+					}}
 					style={({pressed}) => ({
 						flexDirection: 'row',
 						alignItems: 'center',
@@ -327,13 +962,16 @@ export function ChatScreen(): React.JSX.Element {
 							{color: colors.textMuted, marginTop: spacing.xl},
 						]}
 					>
-						{isLocal
-							? 'Local Buddy uses the same brain prompt + worker memory when online. Load an Instruct GGUF under Agents → Models first (not mmproj).'
-							: 'Send a message to start chatting with Buddy.'}
+						{mode === 'local'
+							? 'Local Buddy streams tokens on-device. Load an Instruct GGUF first.'
+							: mode === 'hybrid'
+								? 'Hybrid: easy prompts use local when loaded; harder ones go to the worker.'
+								: 'Send a message to start chatting with Buddy.'}
 					</Text>
 				}
 				renderItem={({item}) => {
 					const isUser = item.role === 'user'
+					const canAct = !item.pending && !busy && !item.streaming
 					return (
 						<View
 							style={{
@@ -347,19 +985,45 @@ export function ChatScreen(): React.JSX.Element {
 								paddingHorizontal: spacing.md,
 							}}
 						>
-							<Text
-								style={[
-									bodyStyle,
-									{
-										color: isUser ? colors.primary : colors.cyan,
-										fontSize: 11,
-										fontWeight: '700',
-										marginBottom: 2,
-									},
-								]}
+							<View
+								style={{
+									flexDirection: 'row',
+									alignItems: 'center',
+									justifyContent: 'space-between',
+									gap: spacing.sm,
+									marginBottom: 2,
+								}}
 							>
-								{isUser ? 'You' : 'Buddy'}
-							</Text>
+								<Text
+									style={[
+										bodyStyle,
+										{
+											color: isUser ? colors.primary : colors.cyan,
+											fontSize: 11,
+											fontWeight: '700',
+										},
+									]}
+								>
+									{isUser ? 'You' : item.streaming ? 'Buddy …' : 'Buddy'}
+								</Text>
+								{canAct ? (
+									<Pressable
+										hitSlop={8}
+										onPress={() =>
+											isUser ? openEdit(item) : void regenerateAt(item)
+										}
+									>
+										<Text
+											style={[
+												bodyStyle,
+												{color: colors.textMuted, fontSize: 11},
+											]}
+										>
+											{isUser ? 'Edit' : 'Regen'}
+										</Text>
+									</Pressable>
+								) : null}
+							</View>
 							<Text
 								style={[
 									bodyStyle,
@@ -372,6 +1036,7 @@ export function ChatScreen(): React.JSX.Element {
 					)
 				}}
 			/>
+
 			<View
 				style={{
 					flexDirection: 'row',
@@ -383,10 +1048,16 @@ export function ChatScreen(): React.JSX.Element {
 					alignItems: 'stretch',
 				}}
 			>
+				<TerminalButton
+					label={listening ? '…' : 'Mic'}
+					variant={listening ? 'active' : 'muted'}
+					onPress={() => void toggleVoice()}
+					style={{justifyContent: 'center', minWidth: 52}}
+				/>
 				<TerminalInput
 					value={input}
 					onChangeText={setInput}
-					placeholder="Message…"
+					placeholder={listening ? 'Listening…' : 'Message…'}
 					style={{flex: 1}}
 					onSubmitEditing={() => void send()}
 				/>
@@ -398,6 +1069,65 @@ export function ChatScreen(): React.JSX.Element {
 					style={{justifyContent: 'center', minWidth: 72}}
 				/>
 			</View>
+
+			<Modal
+				visible={editTarget != null}
+				animationType="fade"
+				transparent
+				onRequestClose={() => setEditTarget(null)}
+			>
+				<Pressable
+					style={{
+						flex: 1,
+						backgroundColor: 'rgba(0,0,0,0.55)',
+						justifyContent: 'center',
+						padding: spacing.lg,
+					}}
+					onPress={() => setEditTarget(null)}
+				>
+					<Pressable
+						onPress={e => e.stopPropagation()}
+						style={{
+							backgroundColor: colors.surface,
+							borderRadius: radius + 2,
+							borderWidth: 1,
+							borderColor: colors.border,
+							padding: spacing.md,
+							gap: spacing.sm,
+						}}
+					>
+						<Text style={[bodyStyle, {fontWeight: '700', fontSize: 16}]}>
+							Edit message
+						</Text>
+						<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 12}]}>
+							Saves the edit and regenerates from this point (later messages are
+							removed).
+						</Text>
+						<TerminalInput
+							value={editDraft}
+							onChangeText={setEditDraft}
+							multiline
+							style={{minHeight: 96, textAlignVertical: 'top'}}
+							autoFocus
+						/>
+						<View style={{flexDirection: 'row', gap: spacing.sm}}>
+							<TerminalButton
+								label="Cancel"
+								variant="muted"
+								style={{flex: 1}}
+								onPress={() => setEditTarget(null)}
+							/>
+							<TerminalButton
+								label="Save & resend"
+								variant="active"
+								style={{flex: 1}}
+								disabled={!editDraft.trim() || busy}
+								onPress={() => void submitEdit()}
+							/>
+						</View>
+					</Pressable>
+				</Pressable>
+			</Modal>
 
 			<Modal
 				visible={pickerOpen}
@@ -421,7 +1151,7 @@ export function ChatScreen(): React.JSX.Element {
 							borderTopRightRadius: radius + 4,
 							borderWidth: 1,
 							borderColor: colors.border,
-							maxHeight: '70%',
+							maxHeight: '75%',
 							padding: spacing.md,
 							gap: spacing.sm,
 						}}
@@ -429,16 +1159,47 @@ export function ChatScreen(): React.JSX.Element {
 						<Text style={[bodyStyle, {fontWeight: '700', fontSize: 16}]}>
 							Active model
 						</Text>
-						<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 12}]}>
-							Favorites and current selection. Pin more under Agents → Models.
-						</Text>
-						<ScrollView style={{maxHeight: 360}}>
-							{pickerOptions.map(opt => {
+						<View style={{flexDirection: 'row', gap: spacing.xs}}>
+							{(
+								[
+									['cloud', 'Cloud'],
+									['local', 'Local'],
+									['hybrid', 'Hybrid'],
+								] as const
+							).map(([id, label]) => (
+								<TerminalButton
+									key={id}
+									label={label}
+									variant={mode === id ? 'active' : 'muted'}
+									style={{flex: 1}}
+									onPress={() => void updateSettings({modelMode: id})}
+								/>
+							))}
+						</View>
+						<TerminalInput
+							value={pickerSearch}
+							onChangeText={setPickerSearch}
+							placeholder="Filter favorites / recent…"
+							autoCapitalize="none"
+							autoCorrect={false}
+						/>
+						<ScrollView style={{maxHeight: 280}}>
+							{filteredPickerOptions.length === 0 ? (
+								<Text
+									style={[
+										bodyStyle,
+										{color: colors.textMuted, marginVertical: spacing.sm},
+									]}
+								>
+									No matches — pin models under Agents → Models.
+								</Text>
+							) : null}
+							{filteredPickerOptions.map(opt => {
 								const active =
 									settings.selectedProvider === opt.provider &&
 									(settings.selectedModel === opt.model ||
 										(opt.provider === 'local' &&
-											settings.modelMode === 'local'))
+											settings.selectedProvider === 'local'))
 								return (
 									<TerminalButton
 										key={favoriteKey(opt)}
@@ -453,6 +1214,11 @@ export function ChatScreen(): React.JSX.Element {
 								)
 							})}
 						</ScrollView>
+						<TerminalButton
+							label="Save as agent default"
+							variant="primary"
+							onPress={() => void saveAgentDefault()}
+						/>
 						<TerminalButton
 							label="Close"
 							variant="muted"

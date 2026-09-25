@@ -16,7 +16,8 @@ import {
 } from '../theme'
 
 export function AgentsScreen(): React.JSX.Element {
-	const {agents, setAgents, activeAgentId, setActiveAgentId} = useApp()
+	const {agents, setAgents, activeAgentId, setActiveAgentId, settings} =
+		useApp()
 	const [label, setLabel] = useState('')
 	const [id, setId] = useState('')
 
@@ -52,6 +53,26 @@ export function AgentsScreen(): React.JSX.Element {
 		])
 	}
 
+	const saveDefaultFor = async (agentId: string) => {
+		const next = agents.map(a =>
+			a.id === agentId
+				? {
+						...a,
+						defaultModel: {
+							provider: settings.selectedProvider,
+							model:
+								settings.selectedModel ||
+								settings.localModelName ||
+								'local-gguf',
+							modelMode: settings.modelMode,
+						},
+					}
+				: a,
+		)
+		await setAgents(next)
+		Alert.alert('Saved', 'Current model stored as this agent’s default.')
+	}
+
 	return (
 		<View style={[screenStyle, {padding: spacing.md}]}>
 			<DiamondLabel>Agents</DiamondLabel>
@@ -61,7 +82,8 @@ export function AgentsScreen(): React.JSX.Element {
 					{color: colors.textMuted, fontSize: 13, marginBottom: spacing.sm},
 				]}
 			>
-				Local labels map to cli:&#123;id&#125; on the worker
+				Local labels map to cli:&#123;id&#125;. Each agent can remember a
+				default model (set below or via Chat → Swap → Save as agent default).
 			</Text>
 			<FlatList
 				data={agents}
@@ -69,6 +91,7 @@ export function AgentsScreen(): React.JSX.Element {
 				style={{marginTop: spacing.md}}
 				renderItem={({item}) => {
 					const active = item.id === activeAgentId
+					const def = item.defaultModel
 					return (
 						<View
 							style={[
@@ -80,7 +103,7 @@ export function AgentsScreen(): React.JSX.Element {
 								style={[
 									bodyStyle,
 									{
-										color: active ? colors.yellow : colors.primary,
+										color: active ? colors.primary : colors.text,
 										fontWeight: active ? '700' : '500',
 									},
 								]}
@@ -91,21 +114,37 @@ export function AgentsScreen(): React.JSX.Element {
 							<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
 								{cliUserId(item.id)}
 							</Text>
+							<Text
+								style={[
+									bodyStyle,
+									{color: colors.textMuted, fontSize: 11, marginTop: 4},
+								]}
+							>
+								{def
+									? `Default: ${def.modelMode} · ${def.provider} · ${def.model}`
+									: 'No default model'}
+							</Text>
 							<View
 								style={{
 									flexDirection: 'row',
 									gap: spacing.sm,
 									marginTop: spacing.sm,
+									flexWrap: 'wrap',
 								}}
 							>
 								<TerminalButton
-									label={active ? 'ACTIVE' : 'SWITCH'}
+									label={active ? 'Active' : 'Switch'}
 									variant={active ? 'active' : 'primary'}
 									disabled={active}
 									onPress={() => void setActiveAgentId(item.id)}
 								/>
 								<TerminalButton
-									label="DEL"
+									label="Set default"
+									variant="muted"
+									onPress={() => void saveDefaultFor(item.id)}
+								/>
+								<TerminalButton
+									label="Del"
 									variant="danger"
 									onPress={() => removeAgent(item.id)}
 								/>
@@ -115,7 +154,7 @@ export function AgentsScreen(): React.JSX.Element {
 				}}
 			/>
 			<View style={{marginTop: spacing.lg, gap: spacing.sm}}>
-				<Text style={[bodyStyle, {color: colors.cyan}]}>NEW AGENT</Text>
+				<Text style={[bodyStyle, {color: colors.cyan}]}>New agent</Text>
 				<TerminalInput
 					value={label}
 					onChangeText={setLabel}
@@ -127,7 +166,7 @@ export function AgentsScreen(): React.JSX.Element {
 					placeholder="id (optional)"
 				/>
 				<TerminalButton
-					label="CREATE"
+					label="Create"
 					onPress={() => void addAgent()}
 				/>
 			</View>

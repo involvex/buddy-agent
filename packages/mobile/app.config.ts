@@ -70,9 +70,22 @@ export default ({config}: ConfigContext): ExpoConfig => {
 				backgroundColor: '#0F1419',
 			},
 			usesCleartextTraffic: true,
+			permissions: ['RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS'],
 		},
 		plugins: [
 			'expo-document-picker',
+			[
+				'expo-speech-recognition',
+				{
+					microphonePermission:
+						'Allow Buddy Mobile to use the microphone for voice input.',
+					speechRecognitionPermission:
+						'Allow Buddy Mobile to recognize speech for voice input.',
+					androidSpeechServicePackages: [
+						'com.google.android.googlequicksearchbox',
+					],
+				},
+			],
 			[
 				'llama.rn',
 				{

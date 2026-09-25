@@ -47,16 +47,25 @@ export interface UsageResponse {
 	stats: D1UsageStat[]
 }
 
-export interface AgentProfile {
-	id: string
-	label: string
-}
-
-export type ModelMode = 'cloud' | 'local'
+/** cloud = worker only; local = on-device; hybrid = local for easy, cloud for hard / unloaded */
+export type ModelMode = 'cloud' | 'local' | 'hybrid'
 
 export interface FavoriteModel {
 	provider: ProviderId | 'local'
 	model: string
+}
+
+export interface AgentModelDefault {
+	provider: ProviderId | 'local'
+	model: string
+	modelMode: ModelMode
+}
+
+export interface AgentProfile {
+	id: string
+	label: string
+	/** Remembered model selection when switching to this agent */
+	defaultModel?: AgentModelDefault
 }
 
 export interface AppSettings {
@@ -73,11 +82,15 @@ export interface AppSettings {
 	localModelName: string
 	/** Pinned cloud/local models shown at top of Models */
 	favoriteModels: FavoriteModel[]
+	/** Last used models (max 5), newest first */
+	recentModels: FavoriteModel[]
 	/**
 	 * When true, local system prompt avoids refusal-style safety lectures
 	 * (uncensored GGUFs still need an Instruct/chat base model — not mmproj).
 	 */
 	localUncensored: boolean
+	/** Optional Hugging Face access token (gated / private GGUF downloads). */
+	hfToken: string
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -92,7 +105,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
 	localModelUri: '',
 	localModelName: '',
 	favoriteModels: [],
+	recentModels: [],
 	localUncensored: false,
+	hfToken: '',
 }
 
 export function favoriteKey(fav: FavoriteModel): string {
@@ -105,4 +120,29 @@ export function isFavorite(
 	model: string,
 ): boolean {
 	return list.some(f => f.provider === provider && f.model === model)
+}
+
+/** Push a model to the front of recent list (dedupe, keep 5). */
+export function pushRecentModel(
+	list: FavoriteModel[],
+	entry: FavoriteModel,
+): FavoriteModel[] {
+	if (!entry.model.trim()) return list
+	const key = favoriteKey(entry)
+	return [entry, ...list.filter(f => favoriteKey(f) !== key)].slice(0, 5)
+}
+
+/**
+ * Heuristic: escalate hybrid prompts to cloud when they look hard,
+ * need tools/search, or are long.
+ */
+export function shouldEscalateToCloud(text: string): boolean {
+	const t = text.trim()
+	if (t.length > 280) return true
+	if (t.startsWith('/')) return true
+	if (/```/.test(t)) return true
+	if (/\b(search|news|weather|browse|http|https|url)\b/i.test(t)) return true
+	if (/\b(debug|refactor|implement|architecture|deploy)\b/i.test(t)) return true
+	if ((t.match(/\?/g) ?? []).length >= 3) return true
+	return false
 }
