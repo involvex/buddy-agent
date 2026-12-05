@@ -9,16 +9,20 @@ Agentic coding guidelines for the involvexs-buddy-agent codebase.
 - **TypeScript**: Strict mode via @tsconfig/bun
 - **Formatting**: Prettier with @involvex/prettier-config
 
-## Package Structure
+## Layout
 
 ```
 packages/
-├── agent/       # BuddyAgent Durable Object (agents SDK)
-├── worker/      # Cloudflare Worker entry point
-├── memory/      # Memory storage (KV + D1 + Supermemory)
-├── providers/   # AI provider adapters (Kilo, Gemini, Copilot, OpenCode)
-├── platforms/   # Platform integrations (Telegram, Discord, Slack, WhatsApp)
-└── shared/      # Shared types, errors, utilities
+├── cli/             # Terminal UI client
+├── webui/           # Browser UI
+├── mobile/          # Expo Android client
+├── agent/           # BuddyAgent Durable Object (Agents SDK)
+├── worker/          # Cloudflare Worker entry point
+├── memory/          # Memory storage (KV + D1 + Supermemory)
+├── providers/       # AI provider adapters
+├── platforms/       # Telegram, Discord, Slack, WhatsApp
+├── shared/          # Shared types, errors, utilities
+└── telegram-notify/ # Telegram notification service
 ```
 
 ## Commands
@@ -64,6 +68,35 @@ bun run --filter @buddy/worker migrate:remote
 ```
 
 **Note**: No test framework is configured yet. Do not write tests without confirming with the user.
+
+## Conventions
+
+See Code Style below. Workspace packages use `@buddy/*` aliases and `.js` extensions on local imports.
+
+## Gotchas
+
+1. **KV expiration**: Use `expirationTtl` for TTL-based values
+2. **D1 migrations**: Use `--remote` flag for production (`migrate:remote`)
+3. **Wrangler config**: Uses `wrangler.jsonc` (JSON with comments)
+4. **Package linking**: `bun run --filter @buddy/package-name script`
+5. **Supermemory**: Requires external API key
+6. **Push tokens**: Migration `0003_push_tokens`; mobile registers as `cli:{userId}`; morning/evening cron is on the telegram DO and also notifies `cli:*` Expo tokens only
+7. **expo-notifications**: Needs a native Android rebuild, not OTA
+
+## Current work
+
+Shipping mobile reliability: Expo push (proactive), offline send queue, local chat threads. Apply `0003_push_tokens` remotely, deploy worker, then native rebuild the Android app.
+
+## Learned preferences
+
+- User runs ADB install / device launch themselves; do not auto-start apps on the physical device
+- Prefer finishing in-flight mobile work over starting new platform themes
+
+## Learned workspace facts
+
+- Mobile `effectiveUserId` is always `cli:{id}` via `cliUserId()`
+- Offline queue and threads are device-local (AsyncStorage); not synced to D1
+- Proactive push covers reminders + morning/evening, not every background chat reply
 
 ## Code Style
 
@@ -186,11 +219,3 @@ async function sendTelegram(token: string, chatId: string, text: string): Promis
 - Run `bun run format` before commits
 - Run `bun run typecheck` before deploying
 - Use conventional commits if adding commit hooks
-
-## Known Gotchas
-
-1. **KV expiration**: Use `expirationTtl` for TTL-based values
-2. **D1 migrations**: Use `--remote` flag for production
-3. **Wrangler config**: Uses `wrangler.jsonc` (JSON with comments)
-4. **Package linking**: `bun run --filter @buddy/package-name script`
-5. **Supermemory**: Requires external API key

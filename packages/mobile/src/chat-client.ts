@@ -80,6 +80,25 @@ export class BuddyChatClient {
 					type: string
 					text?: string
 					id?: string
+					kind?: string
+				}
+				if (data.type === 'proactive' && typeof data.text === 'string') {
+					const kind = data.kind ?? 'alert'
+					const prefix =
+						kind === 'reminder'
+							? '⏰ Reminder: '
+							: kind === 'morning'
+								? '☀️ '
+								: kind === 'evening'
+									? '🌙 '
+									: '🔔 '
+					this.onMessage({
+						id: data.id ?? randomId(),
+						role: 'buddy',
+						text: `${prefix}${stripHtml(data.text)}`,
+						timestamp: Date.now(),
+					})
+					return
 				}
 				if (data.type === 'reply_start' && typeof data.id === 'string') {
 					this.streamIds.add(data.id)
@@ -127,12 +146,18 @@ export class BuddyChatClient {
 		})
 	}
 
-	send(text: string): void {
+	send(text: string): boolean {
 		if (this.ws?.readyState === WebSocket.OPEN) {
 			this.ws.send(
 				JSON.stringify({type: 'message', text, timestamp: Date.now()}),
 			)
+			return true
 		}
+		return false
+	}
+
+	isOpen(): boolean {
+		return this.ws?.readyState === WebSocket.OPEN
 	}
 
 	disconnect(): void {

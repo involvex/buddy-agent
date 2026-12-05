@@ -70,7 +70,12 @@ export default ({config}: ConfigContext): ExpoConfig => {
 				backgroundColor: '#0F1419',
 			},
 			usesCleartextTraffic: true,
-			permissions: ['RECORD_AUDIO', 'MODIFY_AUDIO_SETTINGS'],
+			permissions: [
+				'RECORD_AUDIO',
+				'MODIFY_AUDIO_SETTINGS',
+				'POST_NOTIFICATIONS',
+				'VIBRATE',
+			],
 		},
 		plugins: [
 			'expo-document-picker',
@@ -84,6 +89,33 @@ export default ({config}: ConfigContext): ExpoConfig => {
 					androidSpeechServicePackages: [
 						'com.google.android.googlequicksearchbox',
 					],
+				},
+			],
+			[
+				'expo-notifications',
+				{
+					icon: './assets/icon.png',
+					color: '#7CFFB2',
+					defaultChannel: 'buddy-alerts',
+				},
+			],
+			[
+				'expo-image-picker',
+				{
+					photosPermission:
+						'Allow Buddy Mobile to attach photos to chat messages.',
+					cameraPermission:
+						'Allow Buddy Mobile to take photos for chat messages.',
+				},
+			],
+			[
+				'expo-sharing',
+				{
+					android: {
+						enabled: true,
+						singleShareMimeTypes: ['text/*', 'image/*', 'text/plain'],
+						multipleShareMimeTypes: ['image/*'],
+					},
 				},
 			],
 			[
