@@ -6,8 +6,9 @@ import {AgentsHubScreen} from '../screens/AgentsHubScreen'
 import {ChatScreen} from '../screens/ChatScreen'
 import {SettingsHubScreen} from '../screens/SettingsHubScreen'
 import {colors, fontSans, radius, spacing} from '../theme'
+import type {RootTabParamList} from './types'
 
-const Tab = createBottomTabNavigator()
+const Tab = createBottomTabNavigator<RootTabParamList>()
 
 function TabGlyph({
 	label,

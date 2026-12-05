@@ -86,7 +86,7 @@ See Code Style below. Workspace packages use `@buddy/*` aliases and `.js` extens
 
 ## Current work
 
-See [ROADMAP.md](ROADMAP.md). Active gate: native Android rebuild for Expo SDK 58, then push/offline/threads smoke on device.
+See [ROADMAP.md](ROADMAP.md). Next Now: Memories “Show in chat” → Chat with prefilled context.
 
 ## Learned preferences
 
