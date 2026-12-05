@@ -2,8 +2,6 @@
 
 ## Now
 
-- [ ] Native Android rebuild for Expo SDK 58 + smoke Expo push, offline queue, and local threads on device
-- [ ] Notification tap opens Chat (use push `kind` / `id` data)
 - [ ] Memories “Show in chat” navigates into Chat with prefilled context
 
 ## Later
@@ -17,3 +15,5 @@
 - [x] Mobile reliability: Expo push (proactive), offline send queue, local chat threads (#1)
 - [x] Expo SDK 57 → 58 upgrade (#2)
 - [x] ESLint cleanups for BuddyAgent push lookup + D1 push helpers
+- [x] Native Android rebuild for Expo SDK 58 + smoke Expo push, offline queue, and local threads on device
+- [x] Notification tap opens Chat (use push `kind` / `id` data)

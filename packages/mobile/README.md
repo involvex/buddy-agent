@@ -81,7 +81,7 @@ Tabs: **Chat** · **Agents** (Agents / Memory / Models / Usage) · **Settings** 
 - **Chat** — WebSocket `{worker}/agents/BuddyAgent/cli:{userId}?secret=…`
 - **Threads** — local multi-conversation history (AsyncStorage on device)
 - **Offline queue** — outbound cloud messages queued when the socket is down; flushed on reconnect
-- **Push** — Expo notifications for reminders / morning / evening (`Settings → Enable push`)
+- **Push** — Expo notifications for reminders / morning / evening (`Settings → Enable push`); tapping a notification opens **Chat** and inserts the alert into the thread
 - **Memories** — `/api/memories`
 - **Models** — `/api/models` + optional local GGUF
 - **Usage** — `/api/usage`

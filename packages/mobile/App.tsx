@@ -1,9 +1,15 @@
-import {DarkTheme, NavigationContainer} from '@react-navigation/native'
+import {
+	createNavigationContainerRef,
+	DarkTheme,
+	NavigationContainer,
+} from '@react-navigation/native'
 import {StatusBar} from 'expo-status-bar'
-import React from 'react'
+import React, {useEffect} from 'react'
 
 import {AppProvider} from './src/context/AppContext'
 import {RootTabs} from './src/navigation/RootTabs'
+import type {RootTabParamList} from './src/navigation/types'
+import {subscribeNotificationOpens} from './src/push'
 import {colors} from './src/theme'
 
 const navTheme = {
@@ -18,10 +24,23 @@ const navTheme = {
 	},
 }
 
+const navigationRef = createNavigationContainerRef<RootTabParamList>()
+
+function openChatTab(): void {
+	if (navigationRef.isReady()) {
+		navigationRef.navigate('Chat')
+	}
+}
+
 export default function App(): React.ReactElement {
+	useEffect(() => subscribeNotificationOpens(openChatTab), [])
+
 	return (
 		<AppProvider>
-			<NavigationContainer theme={navTheme}>
+			<NavigationContainer
+				ref={navigationRef}
+				theme={navTheme}
+			>
 				<StatusBar style="light" />
 				<RootTabs />
 			</NavigationContainer>

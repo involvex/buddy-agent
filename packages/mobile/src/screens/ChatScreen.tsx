@@ -43,6 +43,12 @@ import {
 	removeOffline,
 } from '../offline-queue'
 import {syncPushTokenToWorker} from '../push'
+import {
+	consumePendingPushOpen,
+	formatPushOpenMessage,
+	subscribePushOpen,
+	type PushOpenPayload,
+} from '../push-open'
 import {bodyStyle, colors, radius, screenStyle, spacing} from '../theme'
 import {
 	createEmptyThread,
@@ -196,6 +202,25 @@ export function ChatScreen(): React.JSX.Element {
 			void syncPushTokenToWorker(api, effectiveUserId)
 		}
 	}, [api, effectiveUserId])
+
+	useEffect(() => {
+		const ingest = (payload: PushOpenPayload): void => {
+			const msg: ChatMessage = {
+				id: payload.id ?? `push-${payload.kind}-${Date.now()}`,
+				role: 'buddy',
+				text: formatPushOpenMessage(payload),
+				timestamp: Date.now(),
+			}
+			setMessages(prev => {
+				if (prev.some(m => m.id === msg.id)) return prev
+				return [...prev, msg]
+			})
+			consumePendingPushOpen()
+		}
+		const pending = consumePendingPushOpen()
+		if (pending) ingest(pending)
+		return subscribePushOpen(ingest)
+	}, [])
 
 	const mode = settings.modelMode
 	const canSend = input.trim().length > 0 && !busy
