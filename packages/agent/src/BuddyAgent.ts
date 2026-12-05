@@ -1249,7 +1249,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 
 	/** Normalize ids so mobile `cli:{userId}` matches D1 push_tokens.user_id. */
 	private pushLookupIds(userOrChatId: string): string[] {
-		const stateUser = this.state.userId?.trim() || ''
+		const stateUser = this.state.userId.trim() || ''
 		const stateCli = stateUser
 			? stateUser.startsWith('cli:')
 				? stateUser
@@ -1471,7 +1471,7 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 function parseRememberIntent(text: string): string | null {
 	const trimmed = text.trim()
 	if (!trimmed || trimmed.startsWith('/')) return null
-	const m = trimmed.match(/^(?:please\s+)?remember(?:\s+that)?\s+(.+)$/i)
+	const m = /^(?:please\s+)?remember(?:\s+that)?\s+(.+)$/i.exec(trimmed)
 	const fact = m?.[1]?.trim()
 	return fact && fact.length >= 2 ? fact.slice(0, 500) : null
 }

@@ -86,7 +86,7 @@ See Code Style below. Workspace packages use `@buddy/*` aliases and `.js` extens
 
 ## Current work
 
-Mobile reliability (#1) and Expo SDK 58 (#2) are on `main`. Next: native Android rebuild (`expo prebuild --platform android --clean` then install) to pick up SDK 58 + push notifications.
+See [ROADMAP.md](ROADMAP.md). Active gate: native Android rebuild for Expo SDK 58, then push/offline/threads smoke on device.
 
 ## Learned preferences
 

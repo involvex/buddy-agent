@@ -194,7 +194,7 @@ export async function upsertUserFact(
 ): Promise<void> {
 	const now = Math.floor(Date.now() / 1000)
 	// user_facts.user_id REFERENCES users(id) — ensure parent row exists first.
-	const platform = userId.includes(':') ? userId.split(':')[0]! : 'cli'
+	const platform = userId.includes(':') ? (userId.split(':')[0] ?? 'cli') : 'cli'
 	await upsertUser(db, userId, platform)
 
 	await db
@@ -315,7 +315,9 @@ export async function upsertPushToken(
 	platform = 'expo',
 ): Promise<void> {
 	const now = Math.floor(Date.now() / 1000)
-	const platformHint = userId.includes(':') ? userId.split(':')[0]! : 'cli'
+	const platformHint = userId.includes(':')
+		? (userId.split(':')[0] ?? 'cli')
+		: 'cli'
 	await upsertUser(db, userId, platformHint)
 	await db
 		.prepare(
@@ -360,5 +362,5 @@ export async function deletePushToken(
 		.prepare(`DELETE FROM push_tokens WHERE user_id = ?1`)
 		.bind(userId)
 		.run()
-	return (result.meta.changes ?? 0) > 0
+	return result.meta.changes > 0
 }
