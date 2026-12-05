@@ -1,3 +1,5 @@
+import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs'
+import {useNavigation} from '@react-navigation/native'
 import React, {useCallback, useEffect, useState} from 'react'
 import {Alert, FlatList, RefreshControl, Text, View} from 'react-native'
 
@@ -6,10 +8,13 @@ import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
 import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
+import type {RootTabParamList} from '../navigation/types'
 import {bodyStyle, colors, panelStyle, screenStyle, spacing} from '../theme'
 import type {D1UserFact} from '../types'
 
 export function MemoriesScreen(): React.JSX.Element {
+	const navigation =
+		useNavigation<BottomTabNavigationProp<RootTabParamList>>()
 	const {api, effectiveUserId} = useApp()
 	const [facts, setFacts] = useState<D1UserFact[]>([])
 	const [semantic, setSemantic] = useState<{content: string; score: number}[]>(
@@ -79,8 +84,14 @@ export function MemoriesScreen(): React.JSX.Element {
 	}
 
 	const useInChat = (text: string) => {
-		Alert.alert('Buddy brain', text)
+		const draft = text.trim()
+		if (!draft) return
+		navigation.navigate('Chat', {draft})
 	}
+
+	const factDraft = (fact: D1UserFact): string =>
+		`[${fact.category}] ${fact.key}: ${fact.value}`
+
 
 	return (
 		<View style={screenStyle}>
@@ -127,7 +138,7 @@ export function MemoriesScreen(): React.JSX.Element {
 								</Text>
 								<Text style={bodyStyle}>{s.content}</Text>
 								<TerminalButton
-									label="Show"
+									label="Show in chat"
 									variant="muted"
 									style={{marginTop: spacing.sm}}
 									onPress={() => useInChat(s.content)}
@@ -161,12 +172,25 @@ export function MemoriesScreen(): React.JSX.Element {
 							[{item.category}] {item.key}
 						</Text>
 						<Text style={bodyStyle}>{item.value}</Text>
-						<TerminalButton
-							label="DELETE"
-							variant="danger"
-							style={{marginTop: spacing.sm}}
-							onPress={() => deleteFact(item)}
-						/>
+						<View
+							style={{
+								marginTop: spacing.sm,
+								flexDirection: 'row',
+								flexWrap: 'wrap',
+								gap: spacing.sm,
+							}}
+						>
+							<TerminalButton
+								label="Show in chat"
+								variant="muted"
+								onPress={() => useInChat(factDraft(item))}
+							/>
+							<TerminalButton
+								label="DELETE"
+								variant="danger"
+								onPress={() => deleteFact(item)}
+							/>
+						</View>
 					</View>
 				)}
 				ListEmptyComponent={

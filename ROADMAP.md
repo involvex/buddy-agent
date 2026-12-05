@@ -2,11 +2,10 @@
 
 ## Now
 
-- [ ] Memories “Show in chat” navigates into Chat with prefilled context
+- [ ] Offline queue covers hybrid when cloud is required but WS never connected
 
 ## Later
 
-- [ ] Offline queue covers hybrid when cloud is required but WS never connected
 - [ ] EAS `projectId` / production Expo push token path if release builds fail registration
 - [ ] Share draft for mobile reliability + SDK 58 (draft `SHARE.md`, do not post publicly)
 
@@ -17,3 +16,4 @@
 - [x] ESLint cleanups for BuddyAgent push lookup + D1 push helpers
 - [x] Native Android rebuild for Expo SDK 58 + smoke Expo push, offline queue, and local threads on device
 - [x] Notification tap opens Chat (use push `kind` / `id` data)
+- [x] Memories “Show in chat” navigates into Chat with prefilled context

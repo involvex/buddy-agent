@@ -1,5 +1,5 @@
 export type RootTabParamList = {
-	Chat: undefined
+	Chat: {draft?: string} | undefined
 	Agents: undefined
 	Settings: undefined
 }

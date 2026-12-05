@@ -28,7 +28,7 @@ const navigationRef = createNavigationContainerRef<RootTabParamList>()
 
 function openChatTab(): void {
 	if (navigationRef.isReady()) {
-		navigationRef.navigate('Chat')
+		navigationRef.navigate('Chat', undefined)
 	}
 }
 

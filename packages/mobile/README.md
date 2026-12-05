@@ -82,7 +82,7 @@ Tabs: **Chat** · **Agents** (Agents / Memory / Models / Usage) · **Settings** 
 - **Threads** — local multi-conversation history (AsyncStorage on device)
 - **Offline queue** — outbound cloud messages queued when the socket is down; flushed on reconnect
 - **Push** — Expo notifications for reminders / morning / evening (`Settings → Enable push`); tapping a notification opens **Chat** and inserts the alert into the thread
-- **Memories** — `/api/memories`
+- **Memories** — `/api/memories`; **Show in chat** prefills the Chat composer and switches tabs
 - **Models** — `/api/models` + optional local GGUF
 - **Usage** — `/api/usage`
 

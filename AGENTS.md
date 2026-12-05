@@ -86,7 +86,7 @@ See Code Style below. Workspace packages use `@buddy/*` aliases and `.js` extens
 
 ## Current work
 
-See [ROADMAP.md](ROADMAP.md). Next Now: Memories “Show in chat” → Chat with prefilled context.
+See [ROADMAP.md](ROADMAP.md). Next Now: offline queue for hybrid when cloud is required but WS never connected.
 
 ## Learned preferences
 
