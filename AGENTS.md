@@ -86,7 +86,7 @@ See Code Style below. Workspace packages use `@buddy/*` aliases and `.js` extens
 
 ## Current work
 
-Mobile reliability PR open (`feat/mobile-reliability-push-offline-threads`). Expo upgraded to SDK 58 — native rebuild required after merge.
+Mobile reliability (#1) and Expo SDK 58 (#2) are on `main`. Next: native Android rebuild (`expo prebuild --platform android --clean` then install) to pick up SDK 58 + push notifications.
 
 ## Learned preferences
 
