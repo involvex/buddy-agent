@@ -1,4 +1,6 @@
-import {useFocusEffect} from '@react-navigation/native'
+import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs'
+import type {RouteProp} from '@react-navigation/native'
+import {useFocusEffect, useNavigation, useRoute} from '@react-navigation/native'
 import * as ImagePicker from 'expo-image-picker'
 import {useIncomingShare} from 'expo-sharing'
 import {
@@ -42,6 +44,7 @@ import {
 	pruneFailedOffline,
 	removeOffline,
 } from '../offline-queue'
+import type {RootTabParamList} from '../navigation/types'
 import {syncPushTokenToWorker} from '../push'
 import {
 	consumePendingPushOpen,
@@ -102,8 +105,12 @@ export function ChatScreen(): React.JSX.Element {
 		activeAgentId,
 		setAgents,
 	} = useApp()
+	const navigation =
+		useNavigation<BottomTabNavigationProp<RootTabParamList>>()
+	const route = useRoute<RouteProp<RootTabParamList, 'Chat'>>()
 	const [messages, setMessages] = useState<ChatMessage[]>([])
 	const [input, setInput] = useState('')
+
 	const [status, setStatus] = useState<string>('idle')
 	const [pickerOpen, setPickerOpen] = useState(false)
 	const [pickerSearch, setPickerSearch] = useState('')
@@ -221,6 +228,13 @@ export function ChatScreen(): React.JSX.Element {
 		if (pending) ingest(pending)
 		return subscribePushOpen(ingest)
 	}, [])
+
+	useEffect(() => {
+		const draft = route.params?.draft?.trim()
+		if (!draft) return
+		setInput(prev => (prev.trim() ? `${prev.trim()}\n\n${draft}` : draft))
+		navigation.setParams({draft: undefined})
+	}, [route.params?.draft, navigation])
 
 	const mode = settings.modelMode
 	const canSend = input.trim().length > 0 && !busy
