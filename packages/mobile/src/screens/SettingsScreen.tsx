@@ -5,6 +5,7 @@ import {DiamondLabel} from '../components/DiamondLabel'
 import {TerminalButton} from '../components/TerminalButton'
 import {TerminalInput} from '../components/TerminalInput'
 import {useApp} from '../context/AppContext'
+import {syncPushTokenToWorker} from '../push'
 import {bodyStyle, colors, panelStyle, screenStyle, spacing} from '../theme'
 import {readBuddyExtra, testWorkerConnection} from '../worker-wire'
 
@@ -16,6 +17,7 @@ export function SettingsScreen(): React.JSX.Element {
 		refreshSettings,
 		rewireWorker,
 		wire,
+		api,
 	} = useApp()
 	const [workerUrl, setWorkerUrl] = useState(settings.workerUrl)
 	const [cliSecret, setCliSecret] = useState(settings.cliSecret)
@@ -215,6 +217,37 @@ export function SettingsScreen(): React.JSX.Element {
 					label="Reload from storage"
 					variant="muted"
 					onPress={() => void refreshSettings()}
+				/>
+				<TerminalButton
+					label="Enable push notifications"
+					variant="primary"
+					onPress={() => {
+						void (async () => {
+							const result = await syncPushTokenToWorker(api, effectiveUserId)
+							Alert.alert(
+								result.ok ? 'Push enabled' : 'Push failed',
+								result.detail,
+							)
+						})()
+					}}
+				/>
+				<TerminalButton
+					label="Disable push notifications"
+					variant="muted"
+					onPress={() => {
+						void (async () => {
+							if (!api) {
+								Alert.alert('Push failed', 'API not configured')
+								return
+							}
+							try {
+								await api.unregisterPushToken(effectiveUserId)
+								Alert.alert('Push disabled', 'Token removed from worker')
+							} catch (err) {
+								Alert.alert('Push failed', String(err))
+							}
+						})()
+					}}
 				/>
 			</View>
 		</ScrollView>

@@ -12,6 +12,9 @@ import type {D1UserFact} from '../types'
 export function MemoriesScreen(): React.JSX.Element {
 	const {api, effectiveUserId} = useApp()
 	const [facts, setFacts] = useState<D1UserFact[]>([])
+	const [semantic, setSemantic] = useState<{content: string; score: number}[]>(
+		[],
+	)
 	const [query, setQuery] = useState('')
 	const [loading, setLoading] = useState(false)
 	const [category, setCategory] = useState('general')
@@ -29,6 +32,7 @@ export function MemoriesScreen(): React.JSX.Element {
 		try {
 			const res = await api.getMemories(effectiveUserId, query)
 			setFacts(res.facts)
+			setSemantic(res.semantic ?? [])
 		} catch (err) {
 			setError(err instanceof ApiError ? err.message : String(err))
 		} finally {
@@ -74,6 +78,10 @@ export function MemoriesScreen(): React.JSX.Element {
 		])
 	}
 
+	const useInChat = (text: string) => {
+		Alert.alert('Buddy brain', text)
+	}
+
 	return (
 		<View style={screenStyle}>
 			<View style={{padding: spacing.md, gap: spacing.sm}}>
@@ -81,15 +89,56 @@ export function MemoriesScreen(): React.JSX.Element {
 				<TerminalInput
 					value={query}
 					onChangeText={setQuery}
-					placeholder="search..."
+					placeholder="search D1 facts + semantic brain…"
 					onSubmitEditing={() => void load()}
 				/>
 				<TerminalButton
-					label="Refresh"
+					label={loading ? 'Searching…' : 'Search brain'}
+					variant="active"
 					onPress={() => void load()}
 				/>
 				{error ? (
 					<Text style={[bodyStyle, {color: colors.red}]}>{error}</Text>
+				) : null}
+				{query.trim() && semantic.length > 0 ? (
+					<Text style={[bodyStyle, {color: colors.cyan, fontWeight: '700'}]}>
+						Semantic (Supermemory) — {semantic.length}
+					</Text>
+				) : null}
+				{query.trim()
+					? semantic.slice(0, 8).map((s, i) => (
+							<View
+								key={`sem-${i}-${s.score}`}
+								style={[
+									panelStyle,
+									{
+										borderColor: colors.cyan,
+										backgroundColor: colors.activeFill,
+									},
+								]}
+							>
+								<Text
+									style={[
+										bodyStyle,
+										{color: colors.cyan, fontSize: 11, fontWeight: '700'},
+									]}
+								>
+									score {(s.score * 100).toFixed(0)}% · used by Buddy retrieval
+								</Text>
+								<Text style={bodyStyle}>{s.content}</Text>
+								<TerminalButton
+									label="Show"
+									variant="muted"
+									style={{marginTop: spacing.sm}}
+									onPress={() => useInChat(s.content)}
+								/>
+							</View>
+						))
+					: null}
+				{query.trim() ? (
+					<Text style={[bodyStyle, {color: colors.yellow, fontWeight: '700'}]}>
+						Structured facts (D1) — {facts.length}
+					</Text>
 				) : null}
 			</View>
 			<FlatList
@@ -123,7 +172,9 @@ export function MemoriesScreen(): React.JSX.Element {
 				ListEmptyComponent={
 					!loading ? (
 						<Text style={[bodyStyle, {color: colors.textMuted}]}>
-							No memories
+							{query.trim()
+								? 'No structured facts matched — check semantic hits above.'
+								: 'No memories yet. Say “remember …” in Chat or add below.'}
 						</Text>
 					) : null
 				}

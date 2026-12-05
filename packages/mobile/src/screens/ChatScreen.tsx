@@ -1,4 +1,6 @@
 import {useFocusEffect} from '@react-navigation/native'
+import * as ImagePicker from 'expo-image-picker'
+import {useIncomingShare} from 'expo-sharing'
 import {
 	ExpoSpeechRecognitionModule,
 	useSpeechRecognitionEvent,
@@ -6,6 +8,7 @@ import {
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
 	Alert,
+	AppState,
 	FlatList,
 	KeyboardAvoidingView,
 	Linking,
@@ -32,7 +35,25 @@ import {
 	subscribeModelLoadState,
 	type LocalChatTurn,
 } from '../local-llm'
+import {
+	bumpOfflineAttempt,
+	enqueueOffline,
+	loadOfflineQueue,
+	pruneFailedOffline,
+	removeOffline,
+} from '../offline-queue'
+import {syncPushTokenToWorker} from '../push'
 import {bodyStyle, colors, radius, screenStyle, spacing} from '../theme'
+import {
+	createEmptyThread,
+	deleteThread,
+	loadActiveThreadId,
+	loadThreads,
+	saveActiveThreadId,
+	titleFromMessages,
+	upsertThread,
+	type ChatThread,
+} from '../threads'
 import type {FavoriteModel, ModelMode, ProviderId} from '../types'
 import {favoriteKey, pushRecentModel, shouldEscalateToCloud} from '../types'
 
@@ -87,19 +108,110 @@ export function ChatScreen(): React.JSX.Element {
 	const [editDraft, setEditDraft] = useState('')
 	const [busy, setBusy] = useState(false)
 	const [loadingModel, setLoadingModel] = useState(false)
+	const [threadId, setThreadId] = useState<string>('')
+	const [threads, setThreads] = useState<ChatThread[]>([])
+	const [threadsOpen, setThreadsOpen] = useState(false)
+	const [queueCount, setQueueCount] = useState(0)
 	const clientRef = useRef<BuddyChatClient | null>(null)
 	const turnsRef = useRef<LocalChatTurn[]>([])
 	const streamMapRef = useRef<Map<string, string>>(new Map())
 	const messagesRef = useRef<ChatMessage[]>([])
+	const threadIdRef = useRef('')
+	const incomingShare = useIncomingShare()
 
 	useEffect(() => {
 		messagesRef.current = messages
 	}, [messages])
 
+	useEffect(() => {
+		threadIdRef.current = threadId
+	}, [threadId])
+
+	useEffect(() => {
+		void (async () => {
+			const list = await loadThreads()
+			setThreads(list)
+			const activeId = await loadActiveThreadId()
+			const active =
+				list.find(t => t.id === activeId) ?? list[0] ?? createEmptyThread()
+			if (!list.find(t => t.id === active.id)) {
+				await upsertThread(active)
+				setThreads(await loadThreads())
+			}
+			setThreadId(active.id)
+			await saveActiveThreadId(active.id)
+			setMessages(active.messages)
+			syncTurns(active.messages)
+			setQueueCount((await loadOfflineQueue()).length)
+		})()
+		// syncTurns is defined later; initial load only
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [])
+
+	useEffect(() => {
+		if (!threadId) return
+		const timer = setTimeout(() => {
+			void (async () => {
+				const existing = (await loadThreads()).find(t => t.id === threadId)
+				const thread: ChatThread = {
+					id: threadId,
+					title: titleFromMessages(messages),
+					createdAt: existing?.createdAt ?? Date.now(),
+					updatedAt: Date.now(),
+					messages: messages.filter(m => !m.pending),
+				}
+				const next = await upsertThread(thread)
+				setThreads(next)
+				await saveActiveThreadId(threadId)
+			})()
+		}, 400)
+		return () => clearTimeout(timer)
+	}, [messages, threadId])
+
+	useEffect(() => {
+		const payloads = incomingShare.sharedPayloads
+		if (!payloads?.length) return
+		const parts: string[] = []
+		for (const p of payloads) {
+			if (p.shareType === 'text' || p.shareType === 'url') {
+				parts.push(p.value)
+			} else if (p.shareType === 'image') {
+				parts.push(`[Shared image] ${p.value}`)
+			} else {
+				parts.push(`[Shared ${p.shareType}] ${p.value}`)
+			}
+		}
+		if (parts.length) {
+			setInput(prev =>
+				prev.trim()
+					? `${prev.trim()}\n\n${parts.join('\n')}`
+					: parts.join('\n'),
+			)
+			incomingShare.clearSharedPayloads()
+		}
+	}, [incomingShare.sharedPayloads])
+
+	useEffect(() => {
+		if (api) {
+			void syncPushTokenToWorker(api, effectiveUserId)
+		}
+	}, [api, effectiveUserId])
+
 	const mode = settings.modelMode
 	const canSend = input.trim().length > 0 && !busy
 	const agentLabel =
 		agents.find(a => a.id === activeAgentId)?.label ?? activeAgentId
+
+	const syncTurns = useCallback((msgs: ChatMessage[]) => {
+		turnsRef.current = msgs
+			.filter(m => !m.pending && m.text.trim().length > 0)
+			.map(m => ({
+				role: (m.role === 'user' ? 'user' : 'assistant') as
+					'user' | 'assistant',
+				content: m.text,
+			}))
+			.slice(-16)
+	}, [])
 
 	const activeLabel = useMemo(() => {
 		const base = shortModelLabel(
@@ -252,6 +364,21 @@ export function ChatScreen(): React.JSX.Element {
 						localReady ? `hybrid · ws ${s}` : `hybrid · cloud ${s} (no local)`,
 					)
 				}
+				if (s === 'connected') {
+					void (async () => {
+						const c = clientRef.current
+						if (!c?.isOpen()) return
+						const queue = await pruneFailedOffline()
+						for (const item of queue) {
+							if (c.send(item.text)) await removeOffline(item.id)
+							else {
+								await bumpOfflineAttempt(item.id)
+								break
+							}
+						}
+						setQueueCount((await loadOfflineQueue()).length)
+					})()
+				}
 			},
 		})
 		clientRef.current = client
@@ -304,19 +431,107 @@ export function ChatScreen(): React.JSX.Element {
 	}
 
 	const clearThread = () => {
-		Alert.alert('New chat?', 'Clear the current thread on this device.', [
+		Alert.alert('New chat?', 'Archive this thread and start a fresh one.', [
 			{text: 'Cancel', style: 'cancel'},
 			{
-				text: 'Clear',
+				text: 'New chat',
 				style: 'destructive',
 				onPress: () => {
-					setMessages([])
-					turnsRef.current = []
-					streamMapRef.current.clear()
+					void (async () => {
+						if (threadId && messages.length > 0) {
+							await upsertThread({
+								id: threadId,
+								title: titleFromMessages(messages),
+								createdAt:
+									threads.find(t => t.id === threadId)?.createdAt ?? Date.now(),
+								updatedAt: Date.now(),
+								messages: messages.filter(m => !m.pending),
+							})
+						}
+						const fresh = createEmptyThread()
+						await upsertThread(fresh)
+						await saveActiveThreadId(fresh.id)
+						setThreads(await loadThreads())
+						setThreadId(fresh.id)
+						setMessages([])
+						turnsRef.current = []
+						streamMapRef.current.clear()
+					})()
 				},
 			},
 		])
 	}
+
+	const openThread = (t: ChatThread) => {
+		setThreadId(t.id)
+		void saveActiveThreadId(t.id)
+		setMessages(t.messages)
+		syncTurns(t.messages)
+		setThreadsOpen(false)
+	}
+
+	const removeThread = (id: string) => {
+		Alert.alert('Delete thread?', 'Removes it from this device only.', [
+			{text: 'Cancel', style: 'cancel'},
+			{
+				text: 'Delete',
+				style: 'destructive',
+				onPress: () => {
+					void (async () => {
+						const next = await deleteThread(id)
+						setThreads(next)
+						if (id === threadId) {
+							const fresh = next[0] ?? createEmptyThread()
+							if (!next[0]) await upsertThread(fresh)
+							setThreadId(fresh.id)
+							await saveActiveThreadId(fresh.id)
+							setMessages(fresh.messages)
+							syncTurns(fresh.messages)
+							setThreads(await loadThreads())
+						}
+					})()
+				},
+			},
+		])
+	}
+
+	const attachImage = async () => {
+		const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
+		if (!perm.granted) {
+			Alert.alert('Photos permission required to attach images')
+			return
+		}
+		const result = await ImagePicker.launchImageLibraryAsync({
+			mediaTypes: ['images'],
+			quality: 0.85,
+		})
+		if (result.canceled || !result.assets?.[0]) return
+		const asset = result.assets[0]
+		const note = `[Image attached: ${asset.fileName || 'photo'} · ${asset.uri}]`
+		setInput(prev => (prev.trim() ? `${prev.trim()}\n${note}` : note))
+	}
+
+	const flushOfflineQueue = useCallback(async () => {
+		const client = clientRef.current
+		if (!client?.isOpen()) return
+		const queue = await pruneFailedOffline()
+		for (const item of queue) {
+			const ok = client.send(item.text)
+			if (ok) await removeOffline(item.id)
+			else {
+				await bumpOfflineAttempt(item.id)
+				break
+			}
+		}
+		setQueueCount((await loadOfflineQueue()).length)
+	}, [])
+
+	useEffect(() => {
+		const sub = AppState.addEventListener('change', state => {
+			if (state === 'active') void flushOfflineQueue()
+		})
+		return () => sub.remove()
+	}, [flushOfflineQueue])
 
 	const exportThread = async () => {
 		if (messages.length === 0) {
@@ -501,17 +716,6 @@ export function ChatScreen(): React.JSX.Element {
 		Alert.alert('Saved', `Default model stored for agent “${agentLabel}”.`)
 	}
 
-	const syncTurns = (msgs: ChatMessage[]) => {
-		turnsRef.current = msgs
-			.filter(m => !m.pending && m.text.trim().length > 0)
-			.map(m => ({
-				role: (m.role === 'user' ? 'user' : 'assistant') as
-					'user' | 'assistant',
-				content: m.text,
-			}))
-			.slice(-16)
-	}
-
 	const runLocal = async (
 		text: string,
 		pendingId: string,
@@ -688,7 +892,24 @@ export function ChatScreen(): React.JSX.Element {
 				return
 			}
 
-			clientRef.current?.send(trimmed)
+			const client = clientRef.current
+			if (!client?.isOpen()) {
+				await enqueueOffline(trimmed, effectiveUserId)
+				setQueueCount((await loadOfflineQueue()).length)
+				const pendingId = randomId()
+				setMessages(prev => [
+					...prev,
+					{
+						id: pendingId,
+						role: 'buddy',
+						text: 'Queued offline — will send when the worker reconnects.',
+						timestamp: Date.now(),
+					},
+				])
+				return
+			}
+
+			client.send(trimmed)
 		} finally {
 			setBusy(false)
 		}
@@ -831,6 +1052,14 @@ export function ChatScreen(): React.JSX.Element {
 						{effectiveUserId} · {status}
 						{settings.localUncensored && localReady ? ' · uncensored' : ''}
 					</Text>
+					<Pressable
+						onPress={() => setThreadsOpen(true)}
+						hitSlop={8}
+					>
+						<Text style={[bodyStyle, {color: colors.cyan, fontSize: 12}]}>
+							Threads{queueCount > 0 ? ` · Q${queueCount}` : ''}
+						</Text>
+					</Pressable>
 					<Pressable
 						onPress={clearThread}
 						hitSlop={8}
@@ -1054,6 +1283,12 @@ export function ChatScreen(): React.JSX.Element {
 					onPress={() => void toggleVoice()}
 					style={{justifyContent: 'center', minWidth: 52}}
 				/>
+				<TerminalButton
+					label="Img"
+					variant="muted"
+					onPress={() => void attachImage()}
+					style={{justifyContent: 'center', minWidth: 48}}
+				/>
 				<TerminalInput
 					value={input}
 					onChangeText={setInput}
@@ -1069,6 +1304,101 @@ export function ChatScreen(): React.JSX.Element {
 					style={{justifyContent: 'center', minWidth: 72}}
 				/>
 			</View>
+
+			<Modal
+				visible={threadsOpen}
+				animationType="slide"
+				transparent
+				onRequestClose={() => setThreadsOpen(false)}
+			>
+				<Pressable
+					style={{
+						flex: 1,
+						backgroundColor: 'rgba(0,0,0,0.55)',
+						justifyContent: 'flex-end',
+					}}
+					onPress={() => setThreadsOpen(false)}
+				>
+					<Pressable
+						onPress={e => e.stopPropagation()}
+						style={{
+							maxHeight: '70%',
+							backgroundColor: colors.surface,
+							borderTopLeftRadius: radius + 4,
+							borderTopRightRadius: radius + 4,
+							borderWidth: 1,
+							borderColor: colors.border,
+							padding: spacing.md,
+							gap: spacing.sm,
+						}}
+					>
+						<Text style={[bodyStyle, {fontWeight: '700', fontSize: 16}]}>
+							Chat threads
+						</Text>
+						<Text style={[bodyStyle, {color: colors.textMuted, fontSize: 12}]}>
+							Stored on this device. Offline queue: {queueCount}
+						</Text>
+						<ScrollView style={{maxHeight: 360}}>
+							{threads.map(t => (
+								<View
+									key={t.id}
+									style={{
+										flexDirection: 'row',
+										alignItems: 'center',
+										gap: spacing.sm,
+										paddingVertical: spacing.sm,
+										borderBottomWidth: 1,
+										borderColor: colors.border,
+									}}
+								>
+									<Pressable
+										style={{flex: 1}}
+										onPress={() => openThread(t)}
+									>
+										<Text
+											style={[
+												bodyStyle,
+												{
+													color:
+														t.id === threadId ? colors.primary : colors.text,
+													fontWeight: t.id === threadId ? '700' : '500',
+												},
+											]}
+											numberOfLines={1}
+										>
+											{t.title}
+										</Text>
+										<Text
+											style={[
+												bodyStyle,
+												{color: colors.textMuted, fontSize: 11},
+											]}
+										>
+											{new Date(t.updatedAt).toLocaleString()} ·{' '}
+											{t.messages.length} msgs
+										</Text>
+									</Pressable>
+									<Pressable
+										hitSlop={8}
+										onPress={() => removeThread(t.id)}
+									>
+										<Text
+											style={[bodyStyle, {color: colors.red, fontSize: 12}]}
+										>
+											Del
+										</Text>
+									</Pressable>
+								</View>
+							))}
+						</ScrollView>
+						<TerminalButton
+							label="Close"
+							variant="muted"
+							onPress={() => setThreadsOpen(false)}
+						/>
+					</Pressable>
+				</Pressable>
+			</Modal>
 
 			<Modal
 				visible={editTarget != null}

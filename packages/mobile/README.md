@@ -79,9 +79,14 @@ If the native build still fails: clean `.cxx`/`build`, enable Win32 long paths, 
 Tabs: **Chat** · **Agents** (Agents / Memory / Models / Usage) · **Settings** (Config / Usage)
 
 - **Chat** — WebSocket `{worker}/agents/BuddyAgent/cli:{userId}?secret=…`
+- **Threads** — local multi-conversation history (AsyncStorage on device)
+- **Offline queue** — outbound cloud messages queued when the socket is down; flushed on reconnect
+- **Push** — Expo notifications for reminders / morning / evening (`Settings → Enable push`)
 - **Memories** — `/api/memories`
 - **Models** — `/api/models` + optional local GGUF
 - **Usage** — `/api/usage`
+
+Push needs a **native rebuild** after `expo-notifications` / `POST_NOTIFICATIONS` changes (not OTA). Apply D1 migration `0003_push_tokens` on the worker before registration works remotely.
 
 ## Local LLM
 

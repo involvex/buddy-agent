@@ -1,9 +1,12 @@
 import type {Env} from '@buddy/agent'
 import {
 	SupermemoryClient,
+	deletePushToken,
 	deleteUserFact,
 	getUsageStats,
 	getUserFacts,
+	listPushTokens,
+	upsertPushToken,
 	upsertUserFact,
 } from '@buddy/memory'
 import {
@@ -64,7 +67,7 @@ function json(data: unknown, status = 200): Response {
 			'Content-Type': 'application/json',
 			'Access-Control-Allow-Origin': '*',
 			'Access-Control-Allow-Headers': 'Content-Type, x-cli-secret',
-			'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+			'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
 		},
 	})
 }
@@ -236,6 +239,56 @@ export async function handleApiRoutes(
 			return json({userId, stats})
 		} catch (err) {
 			logger.error('GET /api/usage failed', {error: String(err)})
+			return json({error: String(err)}, 500)
+		}
+	}
+
+	// PUT /api/push-token — {userId, token, platform?}
+	if (url.pathname === '/api/push-token' && request.method === 'PUT') {
+		try {
+			const raw: unknown = await request.json()
+			const body = raw as {userId?: string; token?: string; platform?: string}
+			const rawId = body.userId?.trim() || 'default'
+			// Mobile registers as cli:{id}; keep platform prefixes (telegram:, discord:) intact.
+			const userId = rawId.includes(':') ? rawId : `cli:${rawId}`
+			const token = body.token?.trim()
+			if (!token) return json({error: 'token required'}, 400)
+			await upsertPushToken(
+				env.BUDDY_DB,
+				userId,
+				token,
+				body.platform?.trim() || 'expo',
+			)
+			return json({ok: true, userId})
+		} catch (err) {
+			logger.error('PUT /api/push-token failed', {error: String(err)})
+			return json({error: String(err)}, 500)
+		}
+	}
+
+	// DELETE /api/push-token?userId=
+	if (url.pathname === '/api/push-token' && request.method === 'DELETE') {
+		const rawId = resolveUserId(url).trim() || 'default'
+		const userId = rawId.includes(':') ? rawId : `cli:${rawId}`
+		try {
+			const deleted = await deletePushToken(env.BUDDY_DB, userId)
+			return json({ok: true, deleted, userId})
+		} catch (err) {
+			logger.error('DELETE /api/push-token failed', {error: String(err)})
+			return json({error: String(err)}, 500)
+		}
+	}
+
+	// GET /api/push-tokens — count only (auth via CLI secret; no token leakage)
+	if (url.pathname === '/api/push-tokens' && request.method === 'GET') {
+		try {
+			const tokens = await listPushTokens(env.BUDDY_DB)
+			return json({
+				count: tokens.length,
+				cliCount: tokens.filter(t => t.user_id.startsWith('cli:')).length,
+			})
+		} catch (err) {
+			logger.error('GET /api/push-tokens failed', {error: String(err)})
 			return json({error: String(err)}, 500)
 		}
 	}

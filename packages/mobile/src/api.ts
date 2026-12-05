@@ -166,5 +166,26 @@ export function createApiClient(opts: ApiClientOptions) {
 				`/api/usage?${params.toString()}`,
 			)
 		},
+
+		registerPushToken(
+			userId: string,
+			token: string,
+			platform = 'expo',
+		): Promise<{ok: boolean}> {
+			return request(workerUrl, secret, '/api/push-token', {
+				method: 'PUT',
+				body: JSON.stringify({userId, token, platform}),
+			})
+		},
+
+		unregisterPushToken(userId: string): Promise<{ok: boolean}> {
+			const params = new URLSearchParams({userId})
+			return request(
+				workerUrl,
+				secret,
+				`/api/push-token?${params.toString()}`,
+				{method: 'DELETE'},
+			)
+		},
 	}
 }

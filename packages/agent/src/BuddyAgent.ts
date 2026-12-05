@@ -2,10 +2,12 @@ import {
 	SupermemoryClient,
 	appendToSession,
 	clearSession,
+	getPushToken,
 	getRateCount,
 	getSession,
 	incrementRateCount,
 	insertMessage,
+	listPushTokens,
 	upsertConversation,
 	upsertUsageStat as upsertUsageStatD1,
 	upsertUser,
@@ -23,7 +25,13 @@ import type {
 	ProviderId,
 	TaskType,
 } from '@buddy/shared'
-import {getDefaultModel, logger, sanitizeTelegramHtml} from '@buddy/shared'
+import {
+	getDefaultModel,
+	logger,
+	sanitizeTelegramHtml,
+	sendExpoPush,
+	sendExpoPushMany,
+} from '@buddy/shared'
 import {Agent, type Connection, type WSMessage} from 'agents'
 import {
 	classifyTask,
@@ -1117,10 +1125,22 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 		chatId: string
 		content: string
 	}): Promise<void> {
-		await sendTelegram(
-			this.env.TELEGRAM_BOT_TOKEN,
-			payload.chatId,
-			`⏰ <b>Reminder:</b> ${payload.content}`,
+		const title = 'Buddy reminder'
+		const body = payload.content
+		const html = `⏰ <b>Reminder:</b> ${payload.content}`
+
+		await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, payload.chatId, html)
+		await this.notifyPush(payload.chatId, title, body, {
+			kind: 'reminder',
+			id: payload.id,
+		})
+		this.broadcast(
+			JSON.stringify({
+				type: 'proactive',
+				kind: 'reminder',
+				id: payload.id,
+				text: body,
+			}),
 		)
 		this.sql`UPDATE reminders SET delivered = 1 WHERE id = ${payload.id}`
 	}
@@ -1145,7 +1165,20 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				pending.map(r => `• ${r.content}`).join('\n')
 		}
 
+		const plain =
+			`Good morning!` +
+			(pending.length
+				? ` Today's reminders: ${pending.map(r => r.content).join('; ')}`
+				: ' Ready when you are.')
+
 		await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, chatId, msg)
+		await this.notifyPush(chatId, 'Buddy — good morning', plain, {
+			kind: 'morning',
+		})
+		// Morning cron runs on the telegram DO; also reach mobile cli:* tokens.
+		await this.notifyCliPushTokens('Buddy — good morning', plain, {
+			kind: 'morning',
+		})
 	}
 
 	async eveningWrapUp(payload: {chatId: string}): Promise<void> {
@@ -1166,7 +1199,19 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				rows.map(r => `• ${r.provider}: ${r.request_count} requests`).join('\n')
 		}
 
+		const plain =
+			`Good evening.` +
+			(rows.length
+				? ` Usage: ${rows.map(r => `${r.provider} ${r.request_count}`).join(', ')}`
+				: ' Quiet day — rest well.')
+
 		await sendTelegram(this.env.TELEGRAM_BOT_TOKEN, payload.chatId, msg)
+		await this.notifyPush(payload.chatId, 'Buddy — evening wrap-up', plain, {
+			kind: 'evening',
+		})
+		await this.notifyCliPushTokens('Buddy — evening wrap-up', plain, {
+			kind: 'evening',
+		})
 	}
 
 	async reminderCheck(_payload: unknown): Promise<void> {
@@ -1186,7 +1231,88 @@ export class BuddyAgent extends Agent<Env, BuddyState> {
 				r.chat_id,
 				`⏰ <b>Reminder:</b> ${r.content}`,
 			)
+			await this.notifyPush(r.chat_id, 'Buddy reminder', r.content, {
+				kind: 'reminder',
+				id: r.id,
+			})
+			this.broadcast(
+				JSON.stringify({
+					type: 'proactive',
+					kind: 'reminder',
+					id: r.id,
+					text: r.content,
+				}),
+			)
 			this.sql`UPDATE reminders SET delivered = 1 WHERE id = ${r.id}`
+		}
+	}
+
+	/** Normalize ids so mobile `cli:{userId}` matches D1 push_tokens.user_id. */
+	private pushLookupIds(userOrChatId: string): string[] {
+		const stateUser = this.state.userId?.trim() || ''
+		const stateCli = stateUser
+			? stateUser.startsWith('cli:')
+				? stateUser
+				: `cli:${stateUser}`
+			: null
+		const telegramBare = this.name.startsWith('telegram:')
+			? this.name.slice('telegram:'.length)
+			: null
+		const asCli = userOrChatId.startsWith('cli:')
+			? userOrChatId
+			: `cli:${userOrChatId}`
+
+		return [
+			userOrChatId,
+			asCli,
+			this.name,
+			telegramBare,
+			stateUser || null,
+			stateCli,
+		].filter((v): v is string => Boolean(v))
+	}
+
+	/** Push to Expo token registered for this chat / user id. */
+	private async notifyPush(
+		userOrChatId: string,
+		title: string,
+		body: string,
+		data?: Record<string, unknown>,
+	): Promise<void> {
+		const tried = new Set<string>()
+		for (const id of this.pushLookupIds(userOrChatId)) {
+			if (tried.has(id)) continue
+			tried.add(id)
+			try {
+				const token = await getPushToken(this.env.BUDDY_DB, id)
+				if (token) {
+					await sendExpoPush({token, title, body, data})
+					return
+				}
+			} catch (err) {
+				logger.error('notifyPush failed', {id, error: String(err)})
+			}
+		}
+	}
+
+	/**
+	 * Morning/evening cron runs on the telegram DO; mobile registers under `cli:*`.
+	 * Notify only those tokens — never every row in push_tokens.
+	 */
+	private async notifyCliPushTokens(
+		title: string,
+		body: string,
+		data?: Record<string, unknown>,
+	): Promise<void> {
+		try {
+			const rows = await listPushTokens(this.env.BUDDY_DB)
+			const cliTokens = rows
+				.filter(r => r.user_id.startsWith('cli:'))
+				.map(r => r.token)
+			if (!cliTokens.length) return
+			await sendExpoPushMany(cliTokens, title, body, data)
+		} catch (err) {
+			logger.error('notifyCliPushTokens failed', {error: String(err)})
 		}
 	}
 

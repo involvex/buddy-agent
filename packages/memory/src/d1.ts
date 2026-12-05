@@ -298,3 +298,67 @@ export async function upsertUsageStat(
 		.bind(id, userId, provider, model, taskType, tokensIn, tokensOut, bucket)
 		.run()
 }
+
+// ─── Push tokens (Expo / mobile) ─────────────────────────────────────────────
+
+export interface D1PushToken {
+	user_id: string
+	token: string
+	platform: string
+	updated_at: number
+}
+
+export async function upsertPushToken(
+	db: D1Database,
+	userId: string,
+	token: string,
+	platform = 'expo',
+): Promise<void> {
+	const now = Math.floor(Date.now() / 1000)
+	const platformHint = userId.includes(':') ? userId.split(':')[0]! : 'cli'
+	await upsertUser(db, userId, platformHint)
+	await db
+		.prepare(
+			`INSERT INTO push_tokens (user_id, token, platform, updated_at)
+       VALUES (?1, ?2, ?3, ?4)
+       ON CONFLICT(user_id) DO UPDATE SET
+         token = ?2,
+         platform = ?3,
+         updated_at = ?4`,
+		)
+		.bind(userId, token.trim(), platform, now)
+		.run()
+}
+
+export async function getPushToken(
+	db: D1Database,
+	userId: string,
+): Promise<string | null> {
+	const row = await db
+		.prepare(`SELECT token FROM push_tokens WHERE user_id = ?1`)
+		.bind(userId)
+		.first<{token: string}>()
+	return row?.token ?? null
+}
+
+export async function listPushTokens(
+	db: D1Database,
+	limit = 200,
+): Promise<D1PushToken[]> {
+	const {results} = await db
+		.prepare(`SELECT * FROM push_tokens ORDER BY updated_at DESC LIMIT ?1`)
+		.bind(limit)
+		.all<D1PushToken>()
+	return results
+}
+
+export async function deletePushToken(
+	db: D1Database,
+	userId: string,
+): Promise<boolean> {
+	const result = await db
+		.prepare(`DELETE FROM push_tokens WHERE user_id = ?1`)
+		.bind(userId)
+		.run()
+	return (result.meta.changes ?? 0) > 0
+}

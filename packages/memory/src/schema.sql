@@ -85,3 +85,10 @@ CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id
 CREATE INDEX IF NOT EXISTS idx_conversations_user    ON conversations(user_id);
 CREATE INDEX IF NOT EXISTS idx_reminders_trigger     ON reminders(trigger_at) WHERE delivered = 0;
 CREATE INDEX IF NOT EXISTS idx_usage_stats_user_date ON usage_stats(user_id, date_bucket);
+
+CREATE TABLE IF NOT EXISTS push_tokens (
+  user_id     TEXT PRIMARY KEY REFERENCES users(id),
+  token       TEXT NOT NULL,
+  platform    TEXT NOT NULL DEFAULT 'expo',
+  updated_at  INTEGER NOT NULL
+);
