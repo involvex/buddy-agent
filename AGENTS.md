@@ -82,10 +82,11 @@ See Code Style below. Workspace packages use `@buddy/*` aliases and `.js` extens
 5. **Supermemory**: Requires external API key
 6. **Push tokens**: Migration `0003_push_tokens`; mobile registers as `cli:{userId}`; morning/evening cron is on the telegram DO and also notifies `cli:*` Expo tokens only
 7. **expo-notifications**: Needs a native Android rebuild, not OTA
+8. **Expo SDK 58**: Mobile uses Expo 58 / RN 0.88; native rebuild required after SDK bumps (prebuild clean)
 
 ## Current work
 
-Shipping mobile reliability: Expo push (proactive), offline send queue, local chat threads. Apply `0003_push_tokens` remotely, deploy worker, then native rebuild the Android app.
+Mobile reliability PR open (`feat/mobile-reliability-push-offline-threads`). Expo upgraded to SDK 58 — native rebuild required after merge.
 
 ## Learned preferences
 

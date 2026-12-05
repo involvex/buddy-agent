@@ -81,7 +81,7 @@ export function UsageScreen(): React.JSX.Element {
 						<Text style={[bodyStyle, {color: colors.textMuted}]}>
 							No usage rows
 						</Text>
-					) : null
+					) : undefined
 				}
 			/>
 		</View>
