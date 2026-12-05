@@ -176,7 +176,7 @@ export function MemoriesScreen(): React.JSX.Element {
 								? 'No structured facts matched — check semantic hits above.'
 								: 'No memories yet. Say “remember …” in Chat or add below.'}
 						</Text>
-					) : null
+					) : undefined
 				}
 			/>
 			<View

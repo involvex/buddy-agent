@@ -78,6 +78,7 @@ export default ({config}: ConfigContext): ExpoConfig => {
 			],
 		},
 		plugins: [
+			'expo-status-bar',
 			'expo-document-picker',
 			[
 				'expo-speech-recognition',
