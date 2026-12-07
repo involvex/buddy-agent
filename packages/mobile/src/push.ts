@@ -17,9 +17,7 @@ Notifications.setNotificationHandler({
  * Listen for notification taps (cold start + background). Calls `onOpen` after
  * publishing the payload for ChatScreen to render.
  */
-export function subscribeNotificationOpens(
-	onOpen: () => void,
-): () => void {
+export function subscribeNotificationOpens(onOpen: () => void): () => void {
 	let alive = true
 	const seen = new Set<string>()
 

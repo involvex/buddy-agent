@@ -194,7 +194,9 @@ export async function upsertUserFact(
 ): Promise<void> {
 	const now = Math.floor(Date.now() / 1000)
 	// user_facts.user_id REFERENCES users(id) — ensure parent row exists first.
-	const platform = userId.includes(':') ? (userId.split(':')[0] ?? 'cli') : 'cli'
+	const platform = userId.includes(':')
+		? (userId.split(':')[0] ?? 'cli')
+		: 'cli'
 	await upsertUser(db, userId, platform)
 
 	await db

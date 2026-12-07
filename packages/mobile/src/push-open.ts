@@ -24,9 +24,11 @@ export function pushOpenFromResponse(
 	const content = response.notification.request.content
 	const data = asRecord(content.data)
 	const kindRaw = data.kind
-	const kind = typeof kindRaw === 'string' && kindRaw.trim() ? kindRaw.trim() : 'alert'
+	const kind =
+		typeof kindRaw === 'string' && kindRaw.trim() ? kindRaw.trim() : 'alert'
 	const idRaw = data.id
-	const id = typeof idRaw === 'string' && idRaw.trim() ? idRaw.trim() : undefined
+	const id =
+		typeof idRaw === 'string' && idRaw.trim() ? idRaw.trim() : undefined
 	const title = (content.title ?? 'Buddy').trim() || 'Buddy'
 	const body = (content.body ?? '').trim()
 	if (!body && !id) return null

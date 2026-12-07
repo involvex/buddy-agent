@@ -37,6 +37,7 @@ import {
 	subscribeModelLoadState,
 	type LocalChatTurn,
 } from '../local-llm'
+import type {RootTabParamList} from '../navigation/types'
 import {
 	bumpOfflineAttempt,
 	enqueueOffline,
@@ -44,7 +45,6 @@ import {
 	pruneFailedOffline,
 	removeOffline,
 } from '../offline-queue'
-import type {RootTabParamList} from '../navigation/types'
 import {syncPushTokenToWorker} from '../push'
 import {
 	consumePendingPushOpen,
@@ -105,8 +105,7 @@ export function ChatScreen(): React.JSX.Element {
 		activeAgentId,
 		setAgents,
 	} = useApp()
-	const navigation =
-		useNavigation<BottomTabNavigationProp<RootTabParamList>>()
+	const navigation = useNavigation<BottomTabNavigationProp<RootTabParamList>>()
 	const route = useRoute<RouteProp<RootTabParamList, 'Chat'>>()
 	const [messages, setMessages] = useState<ChatMessage[]>([])
 	const [input, setInput] = useState('')

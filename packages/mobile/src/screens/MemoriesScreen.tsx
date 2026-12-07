@@ -13,8 +13,7 @@ import {bodyStyle, colors, panelStyle, screenStyle, spacing} from '../theme'
 import type {D1UserFact} from '../types'
 
 export function MemoriesScreen(): React.JSX.Element {
-	const navigation =
-		useNavigation<BottomTabNavigationProp<RootTabParamList>>()
+	const navigation = useNavigation<BottomTabNavigationProp<RootTabParamList>>()
 	const {api, effectiveUserId} = useApp()
 	const [facts, setFacts] = useState<D1UserFact[]>([])
 	const [semantic, setSemantic] = useState<{content: string; score: number}[]>(
@@ -91,7 +90,6 @@ export function MemoriesScreen(): React.JSX.Element {
 
 	const factDraft = (fact: D1UserFact): string =>
 		`[${fact.category}] ${fact.key}: ${fact.value}`
-
 
 	return (
 		<View style={screenStyle}>
