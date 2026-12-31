@@ -1,0 +1,9 @@
+{
+  "dependencies": {
+    "@kilocode/plugin": "7.11.3"
+  },
+  "overrides": {
+    "effect": "4.0.0-beta.103",
+    "toml": "5.0.1"
+  }
+}
