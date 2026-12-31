@@ -83,6 +83,7 @@ See Code Style below. Workspace packages use `@buddy/*` aliases and `.js` extens
 6. **Push tokens**: Migration `0003_push_tokens`; mobile registers as `cli:{userId}`; morning/evening cron is on the telegram DO and also notifies `cli:*` Expo tokens only
 7. **expo-notifications**: Needs a native Android rebuild, not OTA
 8. **Expo SDK 58**: Mobile uses Expo 58 / RN 0.88; native rebuild required after SDK bumps (prebuild clean)
+9. **Kilo npm manifests**: Keep `.kilo/package.json` and `.kilocode/package.json` tracked. Local `.kilo/.gitignore` / `.kilocode/.gitignore` ignore `package.json` by default; Dependabot npm updates need those manifests. Transitive kilo plugin patches use npm `overrides` in those files (`effect`, `toml`).
 
 ## Current work
 
@@ -98,6 +99,7 @@ See [ROADMAP.md](ROADMAP.md). Next Now: offline queue for hybrid when cloud is r
 - Mobile `effectiveUserId` is always `cli:{id}` via `cliUserId()`
 - Offline queue and threads are device-local (AsyncStorage); not synced to D1
 - Proactive push covers reminders + morning/evening, not every background chat reply
+- `.kilo/package-lock.json` and `.kilocode/package-lock.json` are npm lockfiles for `@kilocode/plugin`; root app deps stay in `bun.lock`
 
 ## Code Style
 
