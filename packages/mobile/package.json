@@ -12,9 +12,9 @@
 	},
 	"dependencies": {
 		"@react-native-async-storage/async-storage": "2.2.0",
-		"@react-navigation/bottom-tabs": "^7.19.2",
-		"@react-navigation/native": "^7.4.1",
-		"babel-preset-expo": "58.0.28",
+		"@react-navigation/bottom-tabs": "^7.24.0",
+		"@react-navigation/native": "^7.5.5",
+		"babel-preset-expo": "58.0.32",
 		"expo": "58.1.5",
 		"expo-build-properties": "58.0.12",
 		"expo-device": "58.0.5",
@@ -23,18 +23,18 @@
 		"expo-image-picker": "58.0.10",
 		"expo-notifications": "58.1.12",
 		"expo-sharing": "58.0.25",
-		"expo-speech-recognition": "58.1.2",
+		"expo-speech-recognition": "58.2.0",
 		"expo-status-bar": "58.0.6",
 		"expo-system-ui": "58.0.7",
-		"llama.rn": "0.12.9",
-		"react": "19.3.0",
-		"react-native": "0.88.2",
+		"llama.rn": "0.13.1",
+		"react": "19.3.1",
+		"react-native": "0.89.1",
 		"react-native-safe-area-context": "5.11.1",
 		"react-native-screens": "4.31.0"
 	},
 	"devDependencies": {
 		"@babel/core": "^7.26.0",
-		"@types/react": "~19.3.0",
+		"@types/react": "~19.3.4",
 		"typescript": "~6.0.3"
 	}
 }
