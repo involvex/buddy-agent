@@ -22,6 +22,6 @@
 		"@tsconfig/bun": "latest",
 		"@types/node": "26.6.12",
 		"@types/react": "19.3.4",
-		"typescript": "6.0.3"
+		"typescript": "7.1.2"
 	}
 }
